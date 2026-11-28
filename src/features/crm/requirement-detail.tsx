@@ -10,6 +10,7 @@ import {
   BedDouble,
   CalendarDays,
   Check,
+  Compass,
   Home,
   Mail,
   MapPin,
@@ -35,7 +36,7 @@ import {
   writeRecord,
   type RecordRow,
 } from "@/lib/api/client";
-import { formatBsDate, formatNpr, label } from "@/lib/formatting/nepal";
+import { formatBsDate, formatNpr, label, nprInWords } from "@/lib/formatting/nepal";
 import { LoadingIndicator } from "@/features/app/loading-indicator";
 import { resources } from "./config";
 import { parsePreferredLocations } from "./preferred-locations";
@@ -54,6 +55,11 @@ type Requirement = RecordRow & {
   maxBudgetNpr?: string | null;
   minLandAreaSqMm?: string | null;
   maxLandAreaSqMm?: string | null;
+  builtUpAreaSqMm?: string | null;
+  landAreaUnit?: string | null;
+  minLandAreaValue?: string | null;
+  maxLandAreaValue?: string | null;
+  facing?: string | null;
   minBedrooms?: number | null;
   minRoadAccessMeters?: string | null;
   notes?: string | null;
@@ -193,9 +199,16 @@ export function RequirementDetail({ id }: { id: string }) {
   const maximumBudget = hasValue(requirement.maxBudgetNpr)
     ? formatNpr(requirement.maxBudgetNpr)
     : null;
+  const minimumBudgetWords = nprInWords(requirement.minBudgetNpr);
+  const maximumBudgetWords = nprInWords(requirement.maxBudgetNpr);
+  const landUnit = requirement.landAreaUnit;
   const area = range(
-    areaInSquareMeters(requirement.minLandAreaSqMm),
-    areaInSquareMeters(requirement.maxLandAreaSqMm),
+    landUnit && hasValue(requirement.minLandAreaValue)
+      ? `${requirement.minLandAreaValue} ${label(landUnit)}`
+      : areaInSquareMeters(requirement.minLandAreaSqMm),
+    landUnit && hasValue(requirement.maxLandAreaValue)
+      ? `${requirement.maxLandAreaValue} ${label(landUnit)}`
+      : areaInSquareMeters(requirement.maxLandAreaSqMm),
   );
   const status = String(requirement.status || "ACTIVE");
   const statusTone = status === "PAUSED"
@@ -272,11 +285,16 @@ export function RequirementDetail({ id }: { id: string }) {
             {minimumBudget && maximumBudget ? (
               <>
                 <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{minimumBudget}</strong>
+                {minimumBudgetWords && <span className="text-xs leading-relaxed text-[#d4e2fc]">{minimumBudgetWords}</span>}
                 <em className="my-0.5 font-sans text-[9px] font-extrabold not-italic tracking-[.18em] text-[#a8c4f7]">TO</em>
                 <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{maximumBudget}</strong>
+                {maximumBudgetWords && <span className="text-xs leading-relaxed text-[#d4e2fc]">{maximumBudgetWords}</span>}
               </>
             ) : (
-              <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{range(minimumBudget, maximumBudget)}</strong>
+              <>
+                <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{range(minimumBudget, maximumBudget)}</strong>
+                {(minimumBudgetWords || maximumBudgetWords) && <span className="text-xs leading-relaxed text-[#d4e2fc]">{minimumBudgetWords || maximumBudgetWords}</span>}
+              </>
             )}
           </div>
           <small className="relative z-10 text-[11px] text-[#bdd1f2]">Budget in Nepalese rupees</small>
@@ -351,9 +369,17 @@ export function RequirementDetail({ id }: { id: string }) {
               <DetailItem
                 icon={ArrowUpRight}
                 label="Transaction"
-                value={label(requirement.transactionType)}
+                value={label(requirement.transactionType === "SALE" ? "BUY" : requirement.transactionType)}
               />
               <DetailItem icon={Ruler} label="Land area" value={area} />
+              {requirement.propertyType !== "LAND" && (
+                <DetailItem
+                  icon={Ruler}
+                  label="Built-up area"
+                  value={areaInSquareMeters(requirement.builtUpAreaSqMm) ?? "Not specified"}
+                />
+              )}
+              <DetailItem icon={Compass} label="Facing" value={label(requirement.facing)} />
               <DetailItem
                 icon={BedDouble}
                 label="Minimum bedrooms"

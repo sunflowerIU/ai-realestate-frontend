@@ -36,14 +36,17 @@ import { RowActions } from "@/components/ui/row-actions";
 import { toast } from "@/components/ui/toast";
 import {
   actionRecord,
+  ApiError,
   listRecords,
   writeRecord,
   type RecordRow,
 } from "@/lib/api/client";
-import { formatBsDate, formatNpr, label } from "@/lib/formatting/nepal";
+import { formatBsDate, formatNpr, label, nprInWords } from "@/lib/formatting/nepal";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import type { ColumnConfig, ResourceConfig } from "./config";
+import { provinceNamesByNumber, type ColumnConfig, type ResourceConfig } from "./config";
 import { RecordForm } from "./record-form";
+import { parsePreferredLocations } from "./preferred-locations";
+import { landSearchSqM, landSearchSqMm, landSearchUnits, priceSearchNpr, type LandSearchUnit, type PriceSearchUnit } from "./property-search";
 import { LoadingIndicator } from "@/features/app/loading-indicator";
 
 type Lookups = Record<string, RecordRow[]>;
@@ -101,6 +104,18 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
   const debouncedSearch = useDebouncedValue(search.trim());
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("newest");
+  const [location, setLocation] = useState("");
+  const debouncedLocation = useDebouncedValue(location.trim());
+  const [propertyType, setPropertyType] = useState("");
+  const [transactionType, setTransactionType] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [priceUnit, setPriceUnit] = useState<PriceSearchUnit>("NPR");
+  const [minLand, setMinLand] = useState("");
+  const [maxLand, setMaxLand] = useState("");
+  const [landUnit, setLandUnit] = useState<LandSearchUnit>("KATTHA");
+  const rangeValues = useMemo(() => ({ minPrice, maxPrice, minLand, maxLand }), [minPrice, maxPrice, minLand, maxLand]);
+  const debouncedRanges = useDebouncedValue(rangeValues);
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RecordRow | null>(null);
   const [open, setOpen] = useState(false);
@@ -144,8 +159,36 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
     ...(status
       ? { [config.key === "activities" ? "type" : "status"]: status }
       : {}),
+    ...(config.key === "properties" ? {
+      location: debouncedLocation || undefined,
+      propertyType: propertyType || undefined,
+      minPriceNpr: priceSearchNpr(debouncedRanges.minPrice, priceUnit),
+      maxPriceNpr: priceSearchNpr(debouncedRanges.maxPrice, priceUnit),
+      minLandAreaSqM: landSearchSqM(debouncedRanges.minLand, landUnit, "min"),
+      maxLandAreaSqM: landSearchSqM(debouncedRanges.maxLand, landUnit, "max"),
+    } : {}),
+    ...(config.key === "requirements" ? {
+      location: debouncedLocation || undefined,
+      propertyType: propertyType || undefined,
+      transactionType: transactionType || undefined,
+      budgetAtLeastNpr: priceSearchNpr(debouncedRanges.minPrice, priceUnit),
+      budgetAtMostNpr: priceSearchNpr(debouncedRanges.maxPrice, priceUnit),
+      minLandAreaSqMm: landSearchSqMm(debouncedRanges.minLand, landUnit, "min"),
+      maxLandAreaSqMm: landSearchSqMm(debouncedRanges.maxLand, landUnit, "max"),
+    } : {}),
     ...config.fixedFilter,
   };
+  const hasListingFilters = ["properties", "requirements"].includes(config.key) && Boolean(location || propertyType || transactionType || minPrice || maxPrice || minLand || maxLand);
+  function clearListingFilters() {
+    setLocation("");
+    setPropertyType("");
+    setTransactionType("");
+    setMinPrice("");
+    setMaxPrice("");
+    setMinLand("");
+    setMaxLand("");
+    setPage(1);
+  }
   const query = useQuery({
     queryKey: ["records", config.endpoint, config.key, params],
     queryFn: () => listRecords<RecordRow>(config.listEndpoint ?? config.endpoint, params),
@@ -169,7 +212,17 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
       await client.invalidateQueries({ queryKey: ["reference"] });
       await client.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      if (
+        (config.key === "properties" || config.key === "clients") &&
+        !selected &&
+        error instanceof ApiError &&
+        error.status === 409
+      ) {
+        void client.invalidateQueries({ queryKey: ["next-code", config.key] });
+        toast.error("That reference code was taken. Fetching the next code.");
+      } else toast.error(error.message);
+    },
   });
   const action = useMutation({
     mutationFn: ({ id, kind }: { id: string; kind: "delete" | "archive" | "permanent-delete" }) =>
@@ -221,6 +274,39 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
             return (
               <span className="cell-clip client-notes" title={notes || undefined} tabIndex={notes ? 0 : undefined}>
                 {notes || "—"}
+              </span>
+            );
+          }
+          if (config.key === "properties" && ["district", "municipality", "locality"].includes(column.key)) {
+            const part = (value: unknown) => typeof value === "string" ? value.trim() : "";
+            const province = part(row.province);
+            const district = part(row.district);
+            const value = column.key === "district"
+              ? [provinceNamesByNumber[province] || province, district].filter(Boolean).join(", ")
+              : part(row[column.key]);
+            return <span className="property-location-value">{value || "—"}</span>;
+          }
+          if (config.key === "requirements" && ["district", "municipality", "localities"].includes(column.key)) {
+            const values = parsePreferredLocations(row.preferredLocations)
+              .map((location) => {
+                if (column.key === "district")
+                  return [location.province.trim(), location.district.trim()].filter(Boolean).join(", ");
+                if (column.key === "municipality") return location.municipality.trim();
+                return location.localities.map((locality) => locality.trim()).filter(Boolean).join(", ");
+              })
+              .filter(Boolean);
+            return values.length ? (
+              <span className="requirement-location-list">
+                {values.map((value, index) => <span key={index}>{value}</span>)}
+              </span>
+            ) : "—";
+          }
+          if ((config.key === "properties" || config.key === "requirements") && column.kind === "money") {
+            const words = nprInWords(row[column.key]);
+            return (
+              <span className="npr-amount">
+                <span>{formatNpr(row[column.key])}</span>
+                {words && <small>{words}</small>}
               </span>
             );
           }
@@ -300,10 +386,11 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
             <Search size={17} />
             <span className="sr-only">Search {config.title}</span>
             <Input
+              maxLength={["properties", "requirements"].includes(config.key) ? 100 : undefined}
               placeholder={config.key === "requirements"
-                ? searchBy === "location" ? "Search province, district, municipality, or locality…"
-                  : searchBy === "client" ? "Search buyer or saved client name…"
+                ? searchBy === "client" ? "Search buyer or saved client name…"
                     : "Search title or notes…"
+                : config.key === "properties" ? "Search title, code, or details…"
                 : `Search ${config.title.toLowerCase()}…`}
               value={search}
               onChange={(event) => {
@@ -326,7 +413,6 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
                 }}
               >
                 <option value="details">Title or notes</option>
-                <option value="location">Preferred location</option>
                 <option value="client">Buyer or client name</option>
               </select>
             </label>
@@ -403,6 +489,56 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
           </label>
         </div>
       </div>
+      {["properties", "requirements"].includes(config.key) && (
+        <div className={`property-search-filters${config.key === "requirements" ? " requirement-search-filters" : ""}`} aria-label={config.key === "requirements" ? "Requirement filters" : "Property filters"}>
+          <label className="property-search-field">
+            <span>{config.key === "requirements" ? "Preferred location" : "Location"}</span>
+            <Input value={location} maxLength={100} placeholder="District, city, or locality" onChange={(event) => { setLocation(event.target.value); setPage(1); }} />
+          </label>
+          <label className="property-search-field">
+            <span>Property type</span>
+            <select value={propertyType} onChange={(event) => { setPropertyType(event.target.value); setPage(1); }}>
+              <option value="">Any type</option>
+              {config.fields.find((field) => field.key === "propertyType")?.options?.map((type) => <option key={type} value={type}>{label(type)}</option>)}
+            </select>
+          </label>
+          {config.key === "requirements" && (
+            <label className="property-search-field">
+              <span>Buyer wants to</span>
+              <select value={transactionType} onChange={(event) => { setTransactionType(event.target.value); setPage(1); }}>
+                <option value="">Buy or rent</option>
+                <option value="BUY">Buy</option>
+                <option value="RENT">Rent</option>
+              </select>
+            </label>
+          )}
+          <div className="property-search-field">
+            <span>{config.key === "requirements" ? "Matching budget" : "Price range"}</span>
+            <div className="property-search-range">
+              <Input type="number" min="0" step="any" inputMode="decimal" aria-label={config.key === "requirements" ? "Minimum matching budget" : "Minimum price"} placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setPage(1); }} />
+              <span aria-hidden="true">–</span>
+              <Input type="number" min="0" step="any" inputMode="decimal" aria-label={config.key === "requirements" ? "Maximum matching budget" : "Maximum price"} placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setPage(1); }} />
+              <select aria-label={config.key === "requirements" ? "Budget unit" : "Price unit"} value={priceUnit} onChange={(event) => { setPriceUnit(event.target.value as PriceSearchUnit); setPage(1); }}>
+                <option value="NPR">NPR</option>
+                <option value="LAKH">Lakh</option>
+                <option value="CRORE">Crore</option>
+              </select>
+            </div>
+          </div>
+          <div className="property-search-field">
+            <span>{config.key === "requirements" ? "Matching land size" : "Land size"}</span>
+            <div className="property-search-range">
+              <Input type="number" min="0" step="any" inputMode="decimal" aria-label="Minimum land size" placeholder="Min" value={minLand} onChange={(event) => { setMinLand(event.target.value); setPage(1); }} />
+              <span aria-hidden="true">–</span>
+              <Input type="number" min="0" step="any" inputMode="decimal" aria-label="Maximum land size" placeholder="Max" value={maxLand} onChange={(event) => { setMaxLand(event.target.value); setPage(1); }} />
+              <select aria-label="Land unit" value={landUnit} onChange={(event) => { setLandUnit(event.target.value as LandSearchUnit); setPage(1); }}>
+                {landSearchUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
+              </select>
+            </div>
+          </div>
+          {hasListingFilters && <button type="button" className="property-search-clear" onClick={clearListingFilters}>Clear filters</button>}
+        </div>
+      )}
       <div className="resource-card">
         <div className="resource-card-top">
           <span>
@@ -425,20 +561,20 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
           <div className="resource-state empty">
             <span className="empty-symbol">✳</span>
             <strong>
-              {search || status
+              {search || status || hasListingFilters
                 ? "No records match those filters."
                 : config.key === "archived"
                   ? "No archived properties yet."
                   : `Your ${config.title.toLowerCase()} start here.`}
             </strong>
             <p>
-              {search || status
-                ? "Try a different search or status."
+              {search || status || hasListingFilters
+                ? "Try a different search or clear the filters."
                 : config.key === "archived"
                   ? "Properties you archive will appear here."
                   : `Add your first ${config.singular} to keep the details close.`}
             </p>
-            {!search && !status && config.allowCreate !== false && (
+            {!search && !status && !hasListingFilters && config.allowCreate !== false && (
               <Button variant="outline" onClick={startNew}>
                 <Plus size={16} /> Add {config.singular}
               </Button>

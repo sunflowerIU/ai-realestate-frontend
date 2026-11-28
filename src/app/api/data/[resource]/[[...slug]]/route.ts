@@ -22,6 +22,8 @@ const adminActions = new Set(["suspend", "ban", "activate", "revoke-sessions"]);
 function allowed(resource: string, slug: string[], method: string) {
   if (agentResources.has(resource)) {
     if (slug.length === 0) return method === "GET" || method === "POST";
+    if (["clients", "properties"].includes(resource) && slug.length === 1 && slug[0] === "next-code")
+      return method === "GET";
     if (resource === "properties" && slug.length === 1 && slug[0] === "archived")
       return method === "GET";
     if (slug.length === 1 && uuid.test(slug[0]))

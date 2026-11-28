@@ -1,4 +1,5 @@
 import { NepaliDate } from "@lacspace/nepali-date";
+import { toCurrency } from "to-words/en-NP";
 
 export function formatNpr(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
@@ -8,6 +9,17 @@ export function formatNpr(value: unknown) {
     const first = digits.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",");
     return `NPR ${first ? `${first},` : ""}${last}`;
   } catch { return String(value); }
+}
+
+export function nprInWords(value: unknown) {
+  if (value === null || value === undefined || value === "") return "";
+  const amount = String(value).trim();
+  if (!/^\d+$/.test(amount)) return "";
+  try {
+    return toCurrency(BigInt(amount), { doNotAddOnly: true });
+  } catch {
+    return "";
+  }
 }
 
 export function formatBsDate(value: unknown, includeTime = false) {
