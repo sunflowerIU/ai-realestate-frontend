@@ -41,7 +41,7 @@ import {
   writeRecord,
   type RecordRow,
 } from "@/lib/api/client";
-import { formatBsDate, formatNpr, label } from "@/lib/formatting/nepal";
+import { formatBsDate, formatNpr, label, nprInWords } from "@/lib/formatting/nepal";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { provinceNamesByNumber, type ColumnConfig, type ResourceConfig } from "./config";
 import { RecordForm } from "./record-form";
@@ -300,6 +300,15 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
                 {values.map((value, index) => <span key={index}>{value}</span>)}
               </span>
             ) : "—";
+          }
+          if ((config.key === "properties" || config.key === "requirements") && column.kind === "money") {
+            const words = nprInWords(row[column.key]);
+            return (
+              <span className="npr-amount">
+                <span>{formatNpr(row[column.key])}</span>
+                {words && <small>{words}</small>}
+              </span>
+            );
           }
           return (
             <span className={column.key === "notes" ? "cell-clip" : ""}>

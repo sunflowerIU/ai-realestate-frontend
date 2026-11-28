@@ -36,7 +36,7 @@ import {
   writeRecord,
   type RecordRow,
 } from "@/lib/api/client";
-import { formatBsDate, formatNpr, label } from "@/lib/formatting/nepal";
+import { formatBsDate, formatNpr, label, nprInWords } from "@/lib/formatting/nepal";
 import { LoadingIndicator } from "@/features/app/loading-indicator";
 import { resources } from "./config";
 import { parsePreferredLocations } from "./preferred-locations";
@@ -199,6 +199,8 @@ export function RequirementDetail({ id }: { id: string }) {
   const maximumBudget = hasValue(requirement.maxBudgetNpr)
     ? formatNpr(requirement.maxBudgetNpr)
     : null;
+  const minimumBudgetWords = nprInWords(requirement.minBudgetNpr);
+  const maximumBudgetWords = nprInWords(requirement.maxBudgetNpr);
   const landUnit = requirement.landAreaUnit;
   const area = range(
     landUnit && hasValue(requirement.minLandAreaValue)
@@ -283,11 +285,16 @@ export function RequirementDetail({ id }: { id: string }) {
             {minimumBudget && maximumBudget ? (
               <>
                 <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{minimumBudget}</strong>
+                {minimumBudgetWords && <span className="text-xs leading-relaxed text-[#d4e2fc]">{minimumBudgetWords}</span>}
                 <em className="my-0.5 font-sans text-[9px] font-extrabold not-italic tracking-[.18em] text-[#a8c4f7]">TO</em>
                 <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{maximumBudget}</strong>
+                {maximumBudgetWords && <span className="text-xs leading-relaxed text-[#d4e2fc]">{maximumBudgetWords}</span>}
               </>
             ) : (
-              <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{range(minimumBudget, maximumBudget)}</strong>
+              <>
+                <strong className="font-[family-name:var(--font-display)] text-[clamp(24px,2.2vw,31px)] leading-[1.18] font-bold tracking-[-.045em] wrap-anywhere">{range(minimumBudget, maximumBudget)}</strong>
+                {(minimumBudgetWords || maximumBudgetWords) && <span className="text-xs leading-relaxed text-[#d4e2fc]">{minimumBudgetWords || maximumBudgetWords}</span>}
+              </>
             )}
           </div>
           <small className="relative z-10 text-[11px] text-[#bdd1f2]">Budget in Nepalese rupees</small>

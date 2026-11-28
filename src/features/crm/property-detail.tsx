@@ -39,7 +39,7 @@ import {
   writeRecord,
   type RecordRow,
 } from "@/lib/api/client";
-import { formatBsDate, formatNpr, label } from "@/lib/formatting/nepal";
+import { formatBsDate, formatNpr, label, nprInWords } from "@/lib/formatting/nepal";
 import { LoadingIndicator } from "@/features/app/loading-indicator";
 import { provinceNamesByNumber, provinceNumber, resources } from "./config";
 import { RecordForm } from "./record-form";
@@ -256,6 +256,7 @@ export function PropertyDetail({ id }: { id: string }) {
   const price = hasValue(property.priceNpr)
     ? formatNpr(property.priceNpr)
     : "Price on request";
+  const priceWords = nprInWords(property.priceNpr);
   const mapPosition = propertyCoordinates(
     property.latitude,
     property.longitude,
@@ -351,6 +352,9 @@ export function PropertyDetail({ id }: { id: string }) {
           <strong className="relative z-10 my-5 font-[family-name:var(--font-display)] text-[clamp(26px,2.5vw,38px)] leading-[1.12] font-bold tracking-[-.045em] wrap-anywhere">
             {price}
           </strong>
+          {priceWords && (
+            <span className="relative z-10 mb-3 text-xs leading-relaxed text-[#d4e2fc]">{priceWords}</span>
+          )}
           <small className="relative z-10 text-[11px] text-[#bdd1f2]">
             {label(property.transactionType)} listing · Nepalese rupees
           </small>

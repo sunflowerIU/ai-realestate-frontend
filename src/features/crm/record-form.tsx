@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
-import { label, localInputDate } from "@/lib/formatting/nepal";
+import { label, localInputDate, nprInWords } from "@/lib/formatting/nepal";
 import { getNextReferenceCode, type RecordRow } from "@/lib/api/client";
 import {
   provinceNamesByNumber,
@@ -393,6 +393,10 @@ export function RecordForm({
                     .filter(Boolean)
                     .join(" ");
                   const id = `field-${field.key}`;
+                  const amountWords = field.kind === "money" &&
+                    (config.key === "properties" || config.key === "requirements")
+                    ? nprInWords(control.state.value)
+                    : "";
                   const disabled =
                     Boolean(row) &&
                     config.key === "requirements" &&
@@ -448,6 +452,7 @@ export function RecordForm({
                       <label htmlFor={id}>
                         {field.label}
                         {field.required && <span className="required"> *</span>}
+                        {amountWords && <span className="npr-field-words" aria-live="polite">{amountWords}</span>}
                       </label>
                       {field.kind === "reference" ? (
                         <ReferenceInput

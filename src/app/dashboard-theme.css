@@ -1109,9 +1109,18 @@
   background: #f3f6fb;
   color: #172338;
 }
+.app-loading .brand {
+  color: inherit;
+}
+.app-loading .brand small {
+  color: #65748c;
+}
 [data-theme="dark"] .app-loading {
   background: #0c1423;
   color: #eef3ff;
+}
+[data-theme="dark"] .app-loading .brand small {
+  color: #a3b1cc;
 }
 .app-loading p {
   color: #65748c;
