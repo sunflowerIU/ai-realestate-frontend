@@ -51,10 +51,17 @@ test("property row opens a detailed listing and archives it", async ({ page, con
     const card = page.getByRole("article").filter({ hasText: property.title });
     await expect(card).toContainText("Property type");
     await expect(card).toContainText("House");
+    await expect(card).toContainText("Bagmati, Kathmandu");
+    await expect(card).toContainText("Municipality");
+    await expect(card).toContainText("Lazimpat");
     await expect(card).toContainText("NPR 3,50,00,000");
   } else {
     await expect(page.getByRole("columnheader", { name: "Property type" })).toBeVisible();
-    await expect(page.getByRole("row", { name: /Sunlit home in Lazimpat/ }).getByRole("cell", { name: "House" })).toBeVisible();
+    const row = page.getByRole("row", { name: /Sunlit home in Lazimpat/ });
+    await expect(row.getByRole("cell", { name: "House" })).toBeVisible();
+    await expect(row.getByRole("cell", { name: "Bagmati, Kathmandu" })).toBeVisible();
+    await expect(row.getByRole("cell", { name: "Kathmandu" })).toBeVisible();
+    await expect(row.getByRole("cell", { name: "Lazimpat" })).toBeVisible();
   }
   await page.getByRole("button", { name: "Record actions" }).click();
   await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();

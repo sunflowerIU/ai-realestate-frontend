@@ -79,6 +79,9 @@ export function listRecords<T extends RecordRow>(
 export function getRecord<T extends RecordRow>(resource: string, id: string) {
   return request<T>(`/api/data/${resource}/${id}`);
 }
+export function getNextReferenceCode(resource: "clients" | "properties") {
+  return request<{ code: string }>(`/api/data/${resource}/next-code`);
+}
 export function writeRecord<T>(
   resource: string,
   method: "POST" | "PATCH",
