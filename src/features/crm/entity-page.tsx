@@ -46,7 +46,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { provinceNamesByNumber, type ColumnConfig, type ResourceConfig } from "./config";
 import { RecordForm } from "./record-form";
 import { parsePreferredLocations } from "./preferred-locations";
-import { landSearchSqM, landSearchUnits, priceSearchNpr, type LandSearchUnit, type PriceSearchUnit } from "./property-search";
+import { landSearchSqM, landSearchSqMm, landSearchUnits, priceSearchNpr, type LandSearchUnit, type PriceSearchUnit } from "./property-search";
 import { LoadingIndicator } from "@/features/app/loading-indicator";
 
 type Lookups = Record<string, RecordRow[]>;
@@ -107,9 +107,10 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
   const [location, setLocation] = useState("");
   const debouncedLocation = useDebouncedValue(location.trim());
   const [propertyType, setPropertyType] = useState("");
+  const [transactionType, setTransactionType] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
-  const [priceUnit, setPriceUnit] = useState<PriceSearchUnit>("LAKH");
+  const [priceUnit, setPriceUnit] = useState<PriceSearchUnit>("NPR");
   const [minLand, setMinLand] = useState("");
   const [maxLand, setMaxLand] = useState("");
   const [landUnit, setLandUnit] = useState<LandSearchUnit>("KATTHA");
@@ -166,12 +167,22 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
       minLandAreaSqM: landSearchSqM(debouncedRanges.minLand, landUnit, "min"),
       maxLandAreaSqM: landSearchSqM(debouncedRanges.maxLand, landUnit, "max"),
     } : {}),
+    ...(config.key === "requirements" ? {
+      location: debouncedLocation || undefined,
+      propertyType: propertyType || undefined,
+      transactionType: transactionType || undefined,
+      budgetAtLeastNpr: priceSearchNpr(debouncedRanges.minPrice, priceUnit),
+      budgetAtMostNpr: priceSearchNpr(debouncedRanges.maxPrice, priceUnit),
+      minLandAreaSqMm: landSearchSqMm(debouncedRanges.minLand, landUnit, "min"),
+      maxLandAreaSqMm: landSearchSqMm(debouncedRanges.maxLand, landUnit, "max"),
+    } : {}),
     ...config.fixedFilter,
   };
-  const hasPropertyFilters = config.key === "properties" && Boolean(location || propertyType || minPrice || maxPrice || minLand || maxLand);
-  function clearPropertyFilters() {
+  const hasListingFilters = ["properties", "requirements"].includes(config.key) && Boolean(location || propertyType || transactionType || minPrice || maxPrice || minLand || maxLand);
+  function clearListingFilters() {
     setLocation("");
     setPropertyType("");
+    setTransactionType("");
     setMinPrice("");
     setMaxPrice("");
     setMinLand("");
@@ -366,10 +377,9 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
             <Search size={17} />
             <span className="sr-only">Search {config.title}</span>
             <Input
-              maxLength={config.key === "properties" ? 100 : undefined}
+              maxLength={["properties", "requirements"].includes(config.key) ? 100 : undefined}
               placeholder={config.key === "requirements"
-                ? searchBy === "location" ? "Search province, district, municipality, or locality…"
-                  : searchBy === "client" ? "Search buyer or saved client name…"
+                ? searchBy === "client" ? "Search buyer or saved client name…"
                     : "Search title or notes…"
                 : config.key === "properties" ? "Search title, code, or details…"
                 : `Search ${config.title.toLowerCase()}…`}
@@ -394,7 +404,6 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
                 }}
               >
                 <option value="details">Title or notes</option>
-                <option value="location">Preferred location</option>
                 <option value="client">Buyer or client name</option>
               </select>
             </label>
@@ -471,10 +480,10 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
           </label>
         </div>
       </div>
-      {config.key === "properties" && (
-        <div className="property-search-filters" aria-label="Property filters">
+      {["properties", "requirements"].includes(config.key) && (
+        <div className={`property-search-filters${config.key === "requirements" ? " requirement-search-filters" : ""}`} aria-label={config.key === "requirements" ? "Requirement filters" : "Property filters"}>
           <label className="property-search-field">
-            <span>Location</span>
+            <span>{config.key === "requirements" ? "Preferred location" : "Location"}</span>
             <Input value={location} maxLength={100} placeholder="District, city, or locality" onChange={(event) => { setLocation(event.target.value); setPage(1); }} />
           </label>
           <label className="property-search-field">
@@ -484,20 +493,31 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
               {config.fields.find((field) => field.key === "propertyType")?.options?.map((type) => <option key={type} value={type}>{label(type)}</option>)}
             </select>
           </label>
+          {config.key === "requirements" && (
+            <label className="property-search-field">
+              <span>Buyer wants to</span>
+              <select value={transactionType} onChange={(event) => { setTransactionType(event.target.value); setPage(1); }}>
+                <option value="">Buy or rent</option>
+                <option value="BUY">Buy</option>
+                <option value="RENT">Rent</option>
+              </select>
+            </label>
+          )}
           <div className="property-search-field">
-            <span>Price range</span>
+            <span>{config.key === "requirements" ? "Matching budget" : "Price range"}</span>
             <div className="property-search-range">
-              <Input type="number" min="0" step="any" inputMode="decimal" aria-label="Minimum price" placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setPage(1); }} />
+              <Input type="number" min="0" step="any" inputMode="decimal" aria-label={config.key === "requirements" ? "Minimum matching budget" : "Minimum price"} placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setPage(1); }} />
               <span aria-hidden="true">–</span>
-              <Input type="number" min="0" step="any" inputMode="decimal" aria-label="Maximum price" placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setPage(1); }} />
-              <select aria-label="Price unit" value={priceUnit} onChange={(event) => { setPriceUnit(event.target.value as PriceSearchUnit); setPage(1); }}>
+              <Input type="number" min="0" step="any" inputMode="decimal" aria-label={config.key === "requirements" ? "Maximum matching budget" : "Maximum price"} placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setPage(1); }} />
+              <select aria-label={config.key === "requirements" ? "Budget unit" : "Price unit"} value={priceUnit} onChange={(event) => { setPriceUnit(event.target.value as PriceSearchUnit); setPage(1); }}>
+                <option value="NPR">NPR</option>
                 <option value="LAKH">Lakh</option>
                 <option value="CRORE">Crore</option>
               </select>
             </div>
           </div>
           <div className="property-search-field">
-            <span>Land size</span>
+            <span>{config.key === "requirements" ? "Matching land size" : "Land size"}</span>
             <div className="property-search-range">
               <Input type="number" min="0" step="any" inputMode="decimal" aria-label="Minimum land size" placeholder="Min" value={minLand} onChange={(event) => { setMinLand(event.target.value); setPage(1); }} />
               <span aria-hidden="true">–</span>
@@ -507,7 +527,7 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
               </select>
             </div>
           </div>
-          {hasPropertyFilters && <button type="button" className="property-search-clear" onClick={clearPropertyFilters}>Clear filters</button>}
+          {hasListingFilters && <button type="button" className="property-search-clear" onClick={clearListingFilters}>Clear filters</button>}
         </div>
       )}
       <div className="resource-card">
@@ -532,20 +552,20 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
           <div className="resource-state empty">
             <span className="empty-symbol">✳</span>
             <strong>
-              {search || status || hasPropertyFilters
+              {search || status || hasListingFilters
                 ? "No records match those filters."
                 : config.key === "archived"
                   ? "No archived properties yet."
                   : `Your ${config.title.toLowerCase()} start here.`}
             </strong>
             <p>
-              {search || status || hasPropertyFilters
+              {search || status || hasListingFilters
                 ? "Try a different search or clear the filters."
                 : config.key === "archived"
                   ? "Properties you archive will appear here."
                   : `Add your first ${config.singular} to keep the details close.`}
             </p>
-            {!search && !status && !hasPropertyFilters && config.allowCreate !== false && (
+            {!search && !status && !hasListingFilters && config.allowCreate !== false && (
               <Button variant="outline" onClick={startNew}>
                 <Plus size={16} /> Add {config.singular}
               </Button>

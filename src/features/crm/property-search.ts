@@ -8,7 +8,7 @@ export const landSearchUnits = [
 ] as const;
 
 export type LandSearchUnit = (typeof landSearchUnits)[number]["value"];
-export type PriceSearchUnit = "LAKH" | "CRORE";
+export type PriceSearchUnit = "NPR" | "LAKH" | "CRORE";
 
 function positiveNumber(value: string) {
   if (!value.trim()) return undefined;
@@ -19,7 +19,7 @@ function positiveNumber(value: string) {
 export function priceSearchNpr(value: string, unit: PriceSearchUnit) {
   const number = positiveNumber(value);
   if (number === undefined) return undefined;
-  const npr = number * (unit === "CRORE" ? 10_000_000 : 100_000);
+  const npr = number * (unit === "CRORE" ? 10_000_000 : unit === "LAKH" ? 100_000 : 1);
   return Number.isSafeInteger(Math.round(npr)) ? Math.round(npr) : undefined;
 }
 
@@ -33,4 +33,9 @@ export function landSearchSqM(value: string, unit: LandSearchUnit, bound: "min" 
   // The API accepts six decimal places. Keep exact customary-unit boundaries inside the range.
   const scaled = squareMeters * 1_000_000;
   return (bound === "min" ? Math.floor(scaled + 1e-7) : Math.ceil(scaled - 1e-7)) / 1_000_000;
+}
+
+export function landSearchSqMm(value: string, unit: LandSearchUnit, bound: "min" | "max") {
+  const squareMeters = landSearchSqM(value, unit, bound);
+  return squareMeters === undefined ? undefined : Math.round(squareMeters * 1_000_000);
 }

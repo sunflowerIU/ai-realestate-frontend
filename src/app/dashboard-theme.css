@@ -464,6 +464,9 @@
   border: 1px solid var(--app-border);
   background: var(--app-surface);
 }
+.requirement-search-filters {
+  grid-template-columns: minmax(170px, 1.1fr) minmax(145px, .8fr) minmax(125px, .7fr) minmax(265px, 1.4fr) minmax(265px, 1.4fr);
+}
 .property-search-field { display: grid; gap: 7px; min-width: 0; }
 .property-search-field > span { color: var(--app-muted); font-size: 11px; font-weight: 750; }
 .property-search-field .field-input,
@@ -490,8 +493,8 @@
 .property-search-range select { flex: 0 0 82px; width: 82px; padding: 0 5px; }
 .property-search-clear { justify-self: start; border: 0; background: transparent; color: var(--app-accent); font-size: 11px; font-weight: 750; padding: 4px 0; }
 .property-search-clear:hover { text-decoration: underline; }
-@media (max-width: 1150px) { .property-search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 650px) { .property-search-filters { grid-template-columns: minmax(0, 1fr); padding: 13px; } }
+@media (max-width: 1150px) { .property-search-filters, .requirement-search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .property-search-filters, .requirement-search-filters { grid-template-columns: minmax(0, 1fr); padding: 13px; } }
 .data-table th {
   color: var(--app-muted);
 }
