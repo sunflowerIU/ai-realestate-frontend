@@ -5,6 +5,10 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { KATHMANDU, type Coordinates } from "./property-coordinates";
 
+const mapTilerKey = process.env.NEXT_PUBLIC_MAPTILER_KEY;
+type MapLayer = "streets" | "satellite" | "openstreetmap";
+type Place = { id: string; place_name: string; center: [number, number] };
+
 const pinIcon = L.divIcon({
   className: "property-map-pin",
   html: '<svg width="40" height="48" viewBox="0 0 40 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M20 46S3 27.8 3 19a17 17 0 1 1 34 0c0 8.8-17 27-17 27Z" fill="#2859e6" stroke="white" stroke-width="3"/><circle cx="20" cy="19" r="6" fill="white"/></svg>',
@@ -21,8 +25,13 @@ export default function PropertyMapLeaflet({ position, defaultCenter, onSelect, 
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const layersRef = useRef<Record<MapLayer, L.TileLayer> | null>(null);
   const onSelectRef = useRef(onSelect);
   const userMovedRef = useRef(false);
+  const [layer, setLayer] = useState<MapLayer>(mapTilerKey ? "streets" : "openstreetmap");
+  const [search, setSearch] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [searchError, setSearchError] = useState(false);
   const [initialView] = useState(() => ({ center: position ?? defaultCenter ?? KATHMANDU, zoom: position ? 16 : defaultCenter ? 15 : 13 }));
 
   useEffect(() => { onSelectRef.current = onSelect; }, [onSelect]);
@@ -36,10 +45,16 @@ export default function PropertyMapLeaflet({ position, defaultCenter, onSelect, 
     });
     mapRef.current = map;
     map.on("dragstart", () => { userMovedRef.current = true; });
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const openstreetmap = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
-    }).addTo(map);
+    });
+    const mapTilerAttribution = '&copy; <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
+    const mapTilerOptions = { tileSize: 512, zoomOffset: -1, maxZoom: 22, attribution: mapTilerAttribution };
+    const streets = L.tileLayer(`https://api.maptiler.com/maps/streets-v4/{z}/{x}/{y}.png?key=${mapTilerKey}`, mapTilerOptions);
+    const satellite = L.tileLayer(`https://api.maptiler.com/maps/satellite-v4/{z}/{x}/{y}.jpg?key=${mapTilerKey}`, mapTilerOptions);
+    layersRef.current = { streets, satellite, openstreetmap };
+    (mapTilerKey ? streets : openstreetmap).addTo(map);
     const container = containerRef.current;
     let touchStart: { id: number; x: number; y: number } | null = null;
     let activeTouches = 0;
@@ -85,8 +100,58 @@ export default function PropertyMapLeaflet({ position, defaultCenter, onSelect, 
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
+      layersRef.current = null;
     };
   }, [initialView, large]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layers = layersRef.current;
+    if (!map || !layers) return;
+    for (const tileLayer of Object.values(layers)) {
+      if (map.hasLayer(tileLayer)) map.removeLayer(tileLayer);
+    }
+    layers[layer].addTo(map);
+  }, [layer]);
+
+  useEffect(() => {
+    if (!mapTilerKey || !large || search.trim().length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const url = new URL(`https://api.maptiler.com/geocoding/${encodeURIComponent(search.trim())}.json`);
+        url.searchParams.set("key", mapTilerKey);
+        url.searchParams.set("country", "np");
+        url.searchParams.set("limit", "5");
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error("Place search failed");
+        const data: { features?: Place[] } = await response.json();
+        setPlaces((data.features ?? []).filter((place) =>
+          Array.isArray(place.center) && place.center.length === 2 &&
+          place.center.every(Number.isFinite),
+        ));
+        setSearchError(false);
+      } catch {
+        if (!controller.signal.aborted) {
+          setPlaces([]);
+          setSearchError(true);
+        }
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [large, search]);
+
+  function choosePlace(place: Place) {
+    const [longitude, latitude] = place.center;
+    mapRef.current?.setView([latitude, longitude], 16);
+    onSelectRef.current?.({ latitude, longitude });
+    setSearch("");
+    setPlaces([]);
+    setSearchError(false);
+  }
 
   useEffect(() => {
     if (!defaultCenter || position || !mapRef.current || userMovedRef.current) return;
@@ -117,5 +182,25 @@ export default function PropertyMapLeaflet({ position, defaultCenter, onSelect, 
     }
   }, [position, onSelect]);
 
-  return <div ref={containerRef} className={large ? "h-full min-h-[300px] w-full rounded-md" : "h-[290px] w-full rounded-md"} aria-label={onSelect ? "Choose property location on map" : "Property location map"} />;
+  return <div className={large ? "relative h-full min-h-[300px] w-full" : "relative h-[290px] w-full"}>
+    <div ref={containerRef} className="h-full w-full rounded-md" aria-label={onSelect ? "Choose property location on map" : "Property location map"} />
+    {mapTilerKey && <div className="property-map-tools">
+      {large && <div className="property-map-search">
+        <input aria-label="Search places in Nepal" autoComplete="off" placeholder="Search places in Nepal" value={search} onChange={(event) => { setSearch(event.target.value); setPlaces([]); setSearchError(false); }} />
+        {(places.length > 0 || searchError) && <div className="property-map-results" role="listbox" aria-label="Place results">
+          {searchError ? <p>Place search is unavailable. You can still choose a point on the map.</p> : places.map((place) =>
+            <button type="button" role="option" aria-selected="false" key={place.id} onClick={() => choosePlace(place)}>{place.place_name}</button>
+          )}
+        </div>}
+      </div>}
+      <select aria-label="Map layer" value={layer} onChange={(event) => setLayer(event.target.value as MapLayer)}>
+        <option value="streets">MapTiler streets</option>
+        <option value="satellite">Satellite</option>
+        <option value="openstreetmap">OpenStreetMap</option>
+      </select>
+    </div>}
+    {mapTilerKey && layer !== "openstreetmap" && <a className="property-map-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener noreferrer" aria-label="MapTiler">
+      <span aria-hidden="true" />
+    </a>}
+  </div>;
 }

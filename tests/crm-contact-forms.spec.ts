@@ -223,6 +223,27 @@ test("property map loads on request and saves a selected location", async ({
   expect(Number(payload.longitude)).toBeGreaterThan(85);
 });
 
+test("MapTiler place search selects a pin and map layers remain switchable", async ({ page, baseURL }) => {
+  await mockWorkspace(page, baseURL!);
+  await page.route("https://api.maptiler.com/maps/**", (route) => route.abort());
+  await page.route("https://*.tile.openstreetmap.org/**", (route) => route.abort());
+  await page.route("https://api.maptiler.com/geocoding/**", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ features: [{ id: "place-1", place_name: "Thamel, Kathmandu, Nepal", center: [85.3123, 27.7154] }] }),
+  }));
+  await page.goto("/workspace/properties");
+  await page.getByRole("button", { name: "Add property" }).first().click();
+  await page.getByLabel("Add map location (optional)").check();
+  await page.getByRole("textbox", { name: "Search places in Nepal" }).fill("Thamel");
+  await page.getByRole("option", { name: "Thamel, Kathmandu, Nepal" }).click();
+  await expect(page.getByText("Selected: 27.715400, 85.312300")).toBeVisible();
+  await page.getByLabel("Map layer").selectOption("satellite");
+  await expect(page.getByLabel("Map layer")).toHaveValue("satellite");
+  await page.getByLabel("Map layer").selectOption("openstreetmap");
+  await expect(page.getByLabel("Map layer")).toHaveValue("openstreetmap");
+});
+
 test("new property map centers on an allowed current location without selecting a pin", async ({
   page,
   context,
