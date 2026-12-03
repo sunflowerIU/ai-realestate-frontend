@@ -1,0 +1,47 @@
+.website-page .app-page-heading { margin-bottom: 30px; }
+.website-state { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; margin-top: 17px; background: var(--app-soft); color: var(--app-ink); border: 1px solid var(--app-border); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.website-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; gap: 18px; }
+.website-panel { min-width: 0; padding: 26px; background: var(--app-surface); border: 1px solid var(--app-border); }
+.website-panel-heading { margin-bottom: 24px; }
+.website-panel-heading > span { font-size: 10px; font-weight: 800; letter-spacing: .14em; color: var(--app-accent); }
+.website-panel-heading h2 { font: 500 32px/1.1 var(--font-head); letter-spacing: -.04em; color: var(--app-ink); margin: 9px 0 7px; }
+.website-panel-heading p, .website-help, .website-empty-copy, .website-next p { margin: 0; color: var(--app-muted); font-size: 12px; line-height: 1.65; }
+.website-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
+.website-field { min-width: 0; }
+.website-field label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 700; color: var(--app-ink); }
+.website-field .field-input { width: 100%; min-height: 45px; background: var(--app-surface); color: var(--app-ink); border-color: var(--app-border); }
+.website-field small, .website-toggle small, .website-verification > small { display: block; margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--app-muted); }
+.website-wide { grid-column: 1 / -1; }
+.website-color-row { display: flex; align-items: center; gap: 9px; }
+.website-color-swatch { width: 34px; height: 34px; flex: none; border: 1px solid var(--app-border); }
+.website-toggle { display: flex; align-items: center; gap: 11px; min-height: 45px; padding-top: 21px; color: var(--app-ink); }
+.website-toggle input { width: 18px; height: 18px; accent-color: var(--app-accent); flex: none; }
+.website-toggle strong { display: block; font-size: 12px; }
+.website-toggle small { margin-top: 3px; }
+.website-note, .website-error { display: flex; align-items: flex-start; gap: 8px; margin: 20px 0 0; padding: 12px; background: var(--app-soft); color: var(--app-ink); font-size: 12px; line-height: 1.5; }
+.website-note svg, .website-error svg { flex: none; }
+.website-error { color: #9d3e2e; background: #fbe9e5; }
+[data-theme="dark"] .website-error { color: #ffc6b9; background: #512a2a; }
+.website-form-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 27px; }
+.website-side { display: grid; gap: 18px; }
+.website-verification .website-panel-heading { margin-bottom: 17px; }
+.website-help { margin-bottom: 17px; }
+.website-dns-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; padding: 11px 0; border-top: 1px solid var(--app-border); }
+.website-dns-row > span { grid-column: 1 / -1; color: var(--app-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+.website-dns-row code { min-width: 0; overflow-wrap: anywhere; color: var(--app-ink); font-size: 12px; line-height: 1.5; }
+.website-dns-row button { border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-ink); width: 32px; height: 32px; display: grid; place-items: center; }
+.website-dns-row button:hover { background: var(--app-soft); }
+.website-copied { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0; font-size: 11px; color: var(--app-accent); }
+.website-verification > .button-base { margin-top: 14px; }
+.website-verified { display: flex; align-items: center; gap: 12px; padding: 14px; background: var(--app-soft); color: var(--app-ink); }
+.website-verified svg { color: var(--app-accent); flex: none; }
+.website-verified strong, .website-verified span { display: block; overflow-wrap: anywhere; }
+.website-verified strong { font-size: 13px; }
+.website-verified span { font-size: 11px; color: var(--app-muted); margin-top: 3px; }
+.website-next p + p { margin-top: 12px; }
+.website-delete { padding: 2px 4px; }
+.website-delete button { display: inline-flex; align-items: center; gap: 7px; border: 0; padding: 8px 0; background: transparent; color: #a34535; font-size: 12px; font-weight: 700; }
+.website-delete button:disabled { opacity: .5; }
+.website-delete span { display: block; color: var(--app-muted); font-size: 11px; line-height: 1.5; }
+@media (max-width: 920px) { .website-layout { grid-template-columns: 1fr; } }
+@media (max-width: 650px) { .website-state { margin-top: 0; margin-bottom: 8px; } .website-panel { padding: 20px; } .website-form-grid { grid-template-columns: 1fr; } .website-wide { grid-column: auto; } .website-toggle { padding-top: 0; } }

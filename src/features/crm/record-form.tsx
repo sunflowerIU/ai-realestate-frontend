@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { label, localInputDate, nprInWords } from "@/lib/formatting/nepal";
-import { getNextReferenceCode, type RecordRow } from "@/lib/api/client";
+import { getNextReferenceCode, type PropertyImage, type RecordRow } from "@/lib/api/client";
 import {
   provinceNamesByNumber,
   provinceNumber,
@@ -27,6 +27,8 @@ import {
   preferredLocationsError,
 } from "./preferred-locations";
 import { PropertyLocationField } from "./property-location-field";
+import { PropertyImagePicker } from "./property-image-picker";
+import type { PropertyImageDraft } from "./property-images";
 import { propertyCoordinates, type Coordinates } from "./property-coordinates";
 
 const moneyPattern = /^(?:0|[1-9]\d{0,17})$/;
@@ -307,12 +309,19 @@ export function RecordForm({
   row,
   onSave,
   saving,
+  existingImages = [],
+  imagesLoading = false,
+  imagesError = false,
 }: {
   config: ResourceConfig;
   row?: RecordRow;
-  onSave: (payload: Record<string, unknown>) => void;
+  onSave: (payload: Record<string, unknown>, images: PropertyImageDraft) => void;
   saving: boolean;
+  existingImages?: PropertyImage[];
+  imagesLoading?: boolean;
+  imagesError?: boolean;
 }) {
+  const [imageDraft, setImageDraft] = useState<PropertyImageDraft>({ cover: null, gallery: [] });
   const isNewCodeRecord =
     (config.key === "properties" || config.key === "clients") && !row;
   const nextCode = useQuery({
@@ -330,15 +339,17 @@ export function RecordForm({
       Object.fromEntries(
         config.fields.map((field) => [
           field.key,
-          !row &&
-          field.key === "status" &&
-          (config.key === "properties" || config.key === "requirements")
-            ? "ACTIVE"
-            : config.key === "requirements" &&
-                field.key === "transactionType" &&
-                row?.transactionType === "SALE"
-              ? "BUY"
-            : initialValue(field, row),
+          !row && field.key === "publishStatus" && config.key === "properties"
+            ? "UNPUBLISHED"
+            : !row &&
+                field.key === "status" &&
+                (config.key === "properties" || config.key === "requirements")
+              ? "ACTIVE"
+              : config.key === "requirements" &&
+                  field.key === "transactionType" &&
+                  row?.transactionType === "SALE"
+                ? "BUY"
+                : initialValue(field, row),
         ]),
       ) as Record<string, string>,
     [config, row],
@@ -355,7 +366,11 @@ export function RecordForm({
         return;
       const payload = payloadFor(config, value, Boolean(row), mapPosition, row);
       if (isNewCodeRecord) payload.code = nextCode.data!.code;
-      onSave(payload);
+      if (config.key === "properties" && imageDraft.gallery.length > 0 && !imageDraft.cover && !existingImages.some((image) => image.isCover)) {
+        toast.error("Choose a cover photo before adding gallery photos.");
+        return;
+      }
+      onSave(payload, imageDraft);
     },
     onSubmitInvalid: () =>
       toast.error("Please correct the highlighted fields."),
@@ -672,6 +687,17 @@ export function RecordForm({
           position={mapPosition}
           onChange={setMapPosition}
           useCurrentLocation={!row}
+        />
+      )}
+      {config.key === "properties" && (
+        <PropertyImagePicker
+          existing={existingImages}
+          editing={Boolean(row)}
+          loading={imagesLoading}
+          loadError={imagesError}
+          draft={imageDraft}
+          onChange={setImageDraft}
+          disabled={saving}
         />
       )}
       <div className="record-form-footer">

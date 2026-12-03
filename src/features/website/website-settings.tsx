@@ -1,0 +1,183 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, CircleAlert, Copy, Globe2, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DeleteDialog } from "@/components/ui/delete-dialog";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
+import {
+  deleteTenantWebsite,
+  getTenantWebsite,
+  saveTenantWebsite,
+  verifyTenantWebsiteDomain,
+  type TenantWebsite,
+  type TenantWebsitePayload,
+} from "@/lib/api/client";
+import { LoadingIndicator } from "@/features/app/loading-indicator";
+
+type FormValues = {
+  siteName: string;
+  subdomain: string;
+  domain: string;
+  logoUrl: string;
+  primaryColor: string;
+  isEnabled: boolean;
+};
+
+function valuesFrom(website: TenantWebsite | null): FormValues {
+  return {
+    siteName: website?.siteName ?? "",
+    subdomain: website?.subdomain ?? "",
+    domain: website?.domain ?? "",
+    logoUrl: website?.logoUrl ?? "",
+    primaryColor: website?.primaryColor ?? "",
+    isEnabled: website?.isEnabled ?? true,
+  };
+}
+
+function toPayload(values: FormValues): TenantWebsitePayload {
+  return {
+    siteName: values.siteName.trim() || null,
+    subdomain: values.subdomain.trim().toLowerCase() || null,
+    domain: values.domain.trim().toLowerCase() || null,
+    logoUrl: values.logoUrl.trim() || null,
+    primaryColor: values.primaryColor.trim() || null,
+    isEnabled: values.isEnabled,
+  };
+}
+
+const queryKey = ["tenant-website"] as const;
+
+export function WebsiteSettings() {
+  const query = useQuery({ queryKey, queryFn: getTenantWebsite, retry: false });
+
+  if (query.isPending) {
+    return <div className="resource-state"><LoadingIndicator label="Loading website settings" /></div>;
+  }
+  if (query.error) {
+    return <div className="resource-state"><strong>Could not load your website.</strong><p>{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>Try again</Button></div>;
+  }
+  return <WebsiteEditor key={query.data?.id ?? "new"} website={query.data ?? null} />;
+}
+
+function WebsiteEditor({ website }: { website: TenantWebsite | null }) {
+  const queryClient = useQueryClient();
+  const [values, setValues] = useState<FormValues>(() => valuesFrom(website));
+  const [error, setError] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const save = useMutation({
+    mutationFn: (payload: TenantWebsitePayload) => saveTenantWebsite(payload, Boolean(website)),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKey, saved);
+      setValues(valuesFrom(saved));
+      setError("");
+      toast.success(website ? "Website settings saved." : "Website registered.");
+    },
+    onError: (reason) => setError(reason.message),
+  });
+  const verify = useMutation({
+    mutationFn: verifyTenantWebsiteDomain,
+    onSuccess: (verified) => {
+      queryClient.setQueryData(queryKey, verified);
+      setError("");
+      toast.success("Domain verified.");
+    },
+    onError: (reason) => setError(reason.message),
+  });
+  const remove = useMutation({
+    mutationFn: deleteTenantWebsite,
+    onSuccess: () => {
+      queryClient.setQueryData(queryKey, null);
+      setDeleteOpen(false);
+      setError("");
+      toast.success("Website deleted.");
+    },
+    onError: (reason) => {
+      setDeleteOpen(false);
+      setError(reason.message);
+    },
+  });
+
+  function change<K extends keyof FormValues>(key: K, value: FormValues[K]) {
+    setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    const payload = toPayload(values);
+    if (!payload.domain && !payload.subdomain) {
+      setError("Enter a subdomain or a custom domain to register your website.");
+      return;
+    }
+    save.mutate(payload);
+  }
+
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy. Select and copy the value instead.");
+    }
+  }
+
+  const domainChanged = website && values.domain.trim().toLowerCase() !== (website.domain ?? "");
+  const pendingRecord = website?.domainVerificationRecord;
+  const busy = save.isPending || verify.isPending || remove.isPending;
+
+  return (
+    <div className="resource-page website-page">
+      <div className="app-page-heading">
+        <div>
+          <div className="app-eyebrow">YOUR BUSINESS / PUBLIC PRESENCE</div>
+          <h1>My website<span>.</span></h1>
+          <p>Register your website address, choose its name and appearance, and prove ownership of a custom domain.</p>
+        </div>
+        <div className="website-state" aria-label={website ? (website.isEnabled ? "Website enabled" : "Website disabled") : "Website not registered"}>
+          <Globe2 size={17} /> {website ? (website.isEnabled ? "Enabled" : "Disabled") : "Not registered"}
+        </div>
+      </div>
+
+      <div className="website-layout">
+        <form className="website-panel" onSubmit={submit}>
+          <div className="website-panel-heading"><span>01 / WEBSITE DETAILS</span><h2>{website ? "Edit your website" : "Register your website"}</h2><p>Only your signed-in account can change these settings.</p></div>
+          <div className="website-form-grid">
+            <div className="website-field"><label htmlFor="site-name">Site name</label><Input id="site-name" value={values.siteName} onChange={(event) => change("siteName", event.target.value)} placeholder="Sarita Homes" maxLength={120} disabled={busy} /><small>Displayed as your website name.</small></div>
+            <div className="website-field"><label htmlFor="subdomain">Subdomain label</label><Input id="subdomain" value={values.subdomain} onChange={(event) => change("subdomain", event.target.value)} placeholder="sarita" maxLength={63} autoCapitalize="none" spellCheck={false} disabled={busy} /><small>Use letters, numbers, or hyphens. Your hosting setup determines the full address.</small></div>
+            <div className="website-field website-wide"><label htmlFor="domain">Custom domain</label><Input id="domain" value={values.domain} onChange={(event) => change("domain", event.target.value)} placeholder="homes.sarita.com" maxLength={253} autoCapitalize="none" spellCheck={false} disabled={busy} /><small>Enter the hostname only, without https:// or a path.</small></div>
+            <div className="website-field website-wide"><label htmlFor="logo-url">Logo URL</label><Input id="logo-url" type="url" value={values.logoUrl} onChange={(event) => change("logoUrl", event.target.value)} placeholder="https://example.com/logo.png" maxLength={2048} disabled={busy} /><small>Use a publicly accessible HTTPS image URL.</small></div>
+            <div className="website-field"><label htmlFor="primary-color">Primary color</label><div className="website-color-row"><Input id="primary-color" value={values.primaryColor} onChange={(event) => change("primaryColor", event.target.value)} placeholder="#2859E6" pattern="#[0-9a-fA-F]{6}" disabled={busy} />{/^#[0-9a-fA-F]{6}$/.test(values.primaryColor) && <span className="website-color-swatch" style={{ backgroundColor: values.primaryColor }} aria-label={`Selected color ${values.primaryColor}`} />}</div><small>Optional six-digit hex color.</small></div>
+            <label className="website-toggle"><input type="checkbox" checked={values.isEnabled} onChange={(event) => change("isEnabled", event.target.checked)} disabled={busy} /><span><strong>Website enabled</strong><small>Turn this off to hide the public website and its property feed.</small></span></label>
+          </div>
+          {domainChanged && <p className="website-note"><CircleAlert size={16} /> Saving a new domain clears its previous verification. Add the new DNS record before using it publicly.</p>}
+          {error && <p className="website-error" role="alert"><CircleAlert size={16} />{error}</p>}
+          <div className="website-form-actions"><Button type="submit" disabled={busy}>{save.isPending ? "Saving…" : website ? "Save changes" : "Register website"}</Button>{website && <Button type="button" variant="outline" onClick={() => setValues(valuesFrom(website))} disabled={busy}>Discard changes</Button>}</div>
+        </form>
+
+        <div className="website-side">
+          <section className="website-panel website-verification">
+            <div className="website-panel-heading"><span>02 / DOMAIN VERIFICATION</span><h2>Prove domain ownership</h2></div>
+            {!website?.domain ? <p className="website-empty-copy">Add a custom domain to receive a DNS verification record. A subdomain label does not need this step.</p> : website.domainVerifiedAt ? <div className="website-verified"><ShieldCheck size={20} /><div><strong>Domain verified</strong><span>{website.domain}</span></div></div> : pendingRecord ? <>
+              <p className="website-help">Add this TXT record at your DNS provider, wait for it to appear, then select Verify domain.</p>
+              <div className="website-dns-row"><span>Type</span><code>{pendingRecord.type}</code></div>
+              <div className="website-dns-row"><span>Name / host</span><code>{pendingRecord.name}</code><button type="button" onClick={() => void copy(pendingRecord.name)} aria-label="Copy TXT name"><Copy size={15} /></button></div>
+              <div className="website-dns-row"><span>Value</span><code>{pendingRecord.value}</code><button type="button" onClick={() => void copy(pendingRecord.value)} aria-label="Copy TXT value"><Copy size={15} /></button></div>
+              {copied && <p className="website-copied" role="status"><Check size={14} /> Copied</p>}
+              <Button type="button" variant="outline" onClick={() => { setError(""); verify.mutate(); }} disabled={busy || Boolean(domainChanged)}><RefreshCw size={16} /> {verify.isPending ? "Checking DNS…" : "Verify domain"}</Button>
+              {domainChanged && <small>Save the new domain before verifying it.</small>}
+            </> : <p className="website-empty-copy">Save your custom domain to generate a verification record.</p>}
+          </section>
+          <section className="website-panel website-next"><div className="website-panel-heading"><span>03 / GO LIVE</span><h2>Make listings visible</h2></div><p>Publish individual properties from the Properties section. The public feed includes only published, non-archived properties.</p><p>DNS verification proves ownership. To open your custom domain in a browser, also point it to your website host and configure HTTPS there.</p></section>
+          {website && <div className="website-delete"><button type="button" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 size={16} /> Delete website</button><span>This removes the website settings and its domain association. Your property records remain.</span></div>}
+        </div>
+      </div>
+      <DeleteDialog open={deleteOpen} onOpenChange={setDeleteOpen} title="Delete your website?" description="The domain and website settings will be removed. Your property records will remain in your workspace." confirmationText="DELETE" confirmLabel="Delete website" pending={remove.isPending} onConfirm={() => remove.mutate()} />
+    </div>
+  );
+}

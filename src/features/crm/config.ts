@@ -161,6 +161,7 @@ export const resources: Record<string, ResourceConfig> = {
       { key: "priceNpr", label: "Price", kind: "money" },
       { key: "landAreaValue", label: "Land", kind: "land" },
       { key: "status", label: "Status", kind: "status" },
+      { key: "publishStatus", label: "Website", kind: "status" },
     ],
     fields: [
       text("title", "Listing title", 200, true),
@@ -176,6 +177,10 @@ export const resources: Record<string, ResourceConfig> = {
         "WITHDRAWN",
         "ARCHIVED",
       ]),
+      {
+        ...select("publishStatus", "Website visibility", ["UNPUBLISHED", "PUBLISHED"], true),
+        hint: "Published properties can appear on your enabled website. Archived properties stay hidden.",
+      },
       {
         ...ref("ownerClientId", "Saved owner / seller", "clients"),
         hint: "Select a saved client, enter a name below, or both.",

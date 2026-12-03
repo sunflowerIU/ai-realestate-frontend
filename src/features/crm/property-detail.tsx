@@ -35,6 +35,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import {
   actionRecord,
+  getPropertyImages,
   getRecord,
   writeRecord,
   type RecordRow,
@@ -45,6 +46,8 @@ import { provinceNamesByNumber, provinceNumber, resources } from "./config";
 import { RecordForm } from "./record-form";
 import { PropertyMap } from "./property-map";
 import { PropertyMapDialog } from "./property-map-dialog";
+import { PropertyImageCarousel } from "./property-image-carousel";
+import { uploadPropertyImages, type PropertyImageDraft } from "./property-images";
 import { propertyCoordinates } from "./property-coordinates";
 
 type Property = RecordRow & {
@@ -53,6 +56,7 @@ type Property = RecordRow & {
   propertyType?: string;
   transactionType?: string;
   status?: string;
+  publishStatus?: "PUBLISHED" | "UNPUBLISHED";
   ownerClientId?: string | null;
   clientName?: string | null;
   province?: string | null;
@@ -143,6 +147,12 @@ export function PropertyDetail({ id }: { id: string }) {
     retry: false,
   });
   const ownerId = property?.ownerClientId;
+  const imagesQuery = useQuery({
+    queryKey: ["property-images", id],
+    queryFn: () => getPropertyImages(id),
+    enabled: Boolean(property),
+    retry: false,
+  });
   const { data: ownerClient } = useQuery({
     queryKey: ["record", "clients", ownerId],
     queryFn: () => getRecord<RecordRow>("clients", ownerId!),
@@ -150,12 +160,21 @@ export function PropertyDetail({ id }: { id: string }) {
     retry: false,
   });
   const save = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      writeRecord<Property>("properties", "PATCH", payload, id),
-    onSuccess: async (updated) => {
+    mutationFn: async ({ payload, images }: { payload: Record<string, unknown>; images: PropertyImageDraft }) => {
+      const updated = await writeRecord<Property>("properties", "PATCH", payload, id);
+      let uploadError: string | null = null;
+      if (images.cover || images.gallery.length) {
+        try { await uploadPropertyImages(id, images); }
+        catch (error) { uploadError = error instanceof Error ? error.message : "Photo upload failed."; }
+      }
+      return { updated, uploadError };
+    },
+    onSuccess: async ({ updated, uploadError }) => {
       queryClient.setQueryData(["record", "properties", id], updated);
       setEditOpen(false);
-      toast.success("Property updated.");
+      if (uploadError) toast.error(`Property saved. ${uploadError}`);
+      else toast.success("Property updated.");
+      await queryClient.invalidateQueries({ queryKey: ["property-images", id] });
       await queryClient.invalidateQueries({
         queryKey: ["records", "properties"],
       });
@@ -365,6 +384,8 @@ export function PropertyDetail({ id }: { id: string }) {
           />
         </div>
       </section>
+
+      <PropertyImageCarousel images={Array.isArray(imagesQuery.data) ? imagesQuery.data : []} loading={imagesQuery.isPending} error={imagesQuery.isError} onRetry={() => void imagesQuery.refetch()} />
 
       <div className="grid grid-cols-[minmax(0,1.58fr)_minmax(270px,.72fr)] items-start gap-6 max-[1100px]:grid-cols-[minmax(0,1.2fr)_minmax(250px,.8fr)] max-[760px]:grid-cols-1">
         <div className="grid min-w-0 gap-5">
@@ -579,6 +600,14 @@ export function PropertyDetail({ id }: { id: string }) {
                 </dd>
               </div>
               <div className="flex min-h-[50px] items-center justify-between gap-3 border-b border-[var(--app-border)]">
+                <dt className="text-[10px] text-[var(--app-muted)]">Website visibility</dt>
+                <dd className="m-0">
+                  <span className={`app-status status-${(property.publishStatus ?? "UNPUBLISHED").toLowerCase()}`}>
+                    {label(property.publishStatus ?? "UNPUBLISHED")}
+                  </span>
+                </dd>
+              </div>
+              <div className="flex min-h-[50px] items-center justify-between gap-3 border-b border-[var(--app-border)]">
                 <dt className="text-[10px] text-[var(--app-muted)]">
                   Reference
                 </dt>
@@ -628,8 +657,11 @@ export function PropertyDetail({ id }: { id: string }) {
           <RecordForm
             config={resources.properties}
             row={property}
-            onSave={(payload) => save.mutate(payload)}
+            onSave={(payload, images) => save.mutate({ payload, images })}
             saving={save.isPending}
+            existingImages={Array.isArray(imagesQuery.data) ? imagesQuery.data : []}
+            imagesLoading={imagesQuery.isPending}
+            imagesError={imagesQuery.isError}
           />
         </DialogContent>
       </Dialog>
