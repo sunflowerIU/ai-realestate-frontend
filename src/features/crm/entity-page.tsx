@@ -37,6 +37,7 @@ import { toast } from "@/components/ui/toast";
 import {
   actionRecord,
   ApiError,
+  getPropertyImages,
   listRecords,
   writeRecord,
   type RecordRow,
@@ -45,6 +46,7 @@ import { formatBsDate, formatNpr, label, nprInWords } from "@/lib/formatting/nep
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { provinceNamesByNumber, type ColumnConfig, type ResourceConfig } from "./config";
 import { RecordForm } from "./record-form";
+import { uploadPropertyImages, type PropertyImageDraft } from "./property-images";
 import { parsePreferredLocations } from "./preferred-locations";
 import { landSearchSqM, landSearchSqMm, landSearchUnits, priceSearchNpr, type LandSearchUnit, type PriceSearchUnit } from "./property-search";
 import { LoadingIndicator } from "@/features/app/loading-indicator";
@@ -119,6 +121,11 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RecordRow | null>(null);
   const [open, setOpen] = useState(false);
+  const selectedImages = useQuery({
+    queryKey: ["property-images", selected?.id],
+    queryFn: () => getPropertyImages(selected!.id),
+    enabled: config.key === "properties" && open && Boolean(selected?.id),
+  });
   const refs = useMemo(
     () =>
       Array.from(
@@ -194,18 +201,25 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
     queryFn: () => listRecords<RecordRow>(config.listEndpoint ?? config.endpoint, params),
   });
   const save = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      writeRecord<RecordRow>(
+    mutationFn: async ({ payload, images }: { payload: Record<string, unknown>; images: PropertyImageDraft }) => {
+      const record = await writeRecord<RecordRow>(
         config.endpoint,
         selected ? "PATCH" : "POST",
         payload,
         selected?.id,
-      ),
-    onSuccess: async () => {
-      setOpen(false);
-      toast.success(
-        selected ? `${config.singular} updated.` : `${config.singular} added.`,
       );
+      let uploadError: string | null = null;
+      if (config.key === "properties" && (images.cover || images.gallery.length)) {
+        try { await uploadPropertyImages(record.id, images); }
+        catch (error) { uploadError = error instanceof Error ? error.message : "Photo upload failed."; }
+      }
+      return { record, uploadError };
+    },
+    onSuccess: async ({ record, uploadError }) => {
+      setOpen(false);
+      if (uploadError) toast.error(`${config.singular} saved. ${uploadError}`);
+      else toast.success(selected ? `${config.singular} updated.` : `${config.singular} added.`);
+      if (config.key === "properties") await client.invalidateQueries({ queryKey: ["property-images", record.id] });
       await client.invalidateQueries({
         queryKey: ["records", config.endpoint],
       });
@@ -702,8 +716,11 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
             key={selected?.id || "new"}
             config={config}
             row={selected || undefined}
-            onSave={(payload) => save.mutate(payload)}
+            onSave={(payload, images) => save.mutate({ payload, images })}
             saving={save.isPending}
+            existingImages={Array.isArray(selectedImages.data) ? selectedImages.data : []}
+            imagesLoading={Boolean(selected) && selectedImages.isPending}
+            imagesError={Boolean(selected) && selectedImages.isError}
           />
         </DialogContent>
       </Dialog>

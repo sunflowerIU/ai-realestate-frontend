@@ -105,3 +105,87 @@ export function actionRecord(
     { method },
   );
 }
+
+export type PropertyImage = {
+  id: string;
+  fileName: string;
+  url: string;
+  position: number;
+  isCover: boolean;
+};
+
+export type PropertyImageUploadAuth = {
+  uploadUrl: string;
+  publicKey: string;
+  token: string;
+  expire: number;
+  signature: string;
+  folder: string;
+  useUniqueFileName: boolean;
+};
+
+export function getPropertyImages(propertyId: string) {
+  return request<PropertyImage[]>(`/api/data/properties/${propertyId}/images`);
+}
+
+export function getPropertyImageUploadAuth(propertyId: string) {
+  return request<PropertyImageUploadAuth>(`/api/data/properties/${propertyId}/images/upload-auth`, {
+    method: "POST",
+  });
+}
+
+export function confirmPropertyImage(propertyId: string, fileId: string) {
+  return request<PropertyImage>(`/api/data/properties/${propertyId}/images`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileId }),
+  });
+}
+
+export type TenantWebsite = {
+  id: string;
+  domain: string | null;
+  subdomain: string | null;
+  domainVerifiedAt: string | null;
+  domainVerificationRecord: { name: string; type: "TXT"; value: string } | null;
+  isEnabled: boolean;
+  siteName: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+};
+
+export type TenantWebsitePayload = {
+  domain: string | null;
+  subdomain: string | null;
+  isEnabled: boolean;
+  siteName: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+};
+
+export async function getTenantWebsite(): Promise<TenantWebsite | null> {
+  try {
+    return await request<TenantWebsite>("/api/data/tenant-website");
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export function saveTenantWebsite(payload: TenantWebsitePayload, exists: boolean) {
+  return request<TenantWebsite>("/api/data/tenant-website", {
+    method: exists ? "PATCH" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function verifyTenantWebsiteDomain() {
+  return request<TenantWebsite>("/api/data/tenant-website/verify-domain", {
+    method: "POST",
+  });
+}
+
+export function deleteTenantWebsite() {
+  return request<void>("/api/data/tenant-website", { method: "DELETE" });
+}

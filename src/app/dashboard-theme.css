@@ -535,6 +535,10 @@
   background: #f4eef9;
   color: #70528e;
 }
+.status-unpublished {
+  background: var(--app-soft);
+  color: var(--app-muted);
+}
 .status-sold,
 .status-rented,
 .status-won,

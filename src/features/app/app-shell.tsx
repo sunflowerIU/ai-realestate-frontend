@@ -24,6 +24,7 @@ import {
   PanelLeftOpen,
   Sun,
   UsersRound,
+  Globe2,
   X,
 } from "lucide-react";
 import { Brand } from "@/components/shared/brand";
@@ -35,6 +36,7 @@ const agentNav = [
   { href: "/workspace", label: "Overview", icon: LayoutDashboard },
   { href: "/workspace/clients", label: "Clients & people", icon: UsersRound },
   { href: "/workspace/properties", label: "Properties", icon: Building2 },
+  { href: "/workspace/website", label: "My website", icon: Globe2 },
   {
     href: "/workspace/requirements",
     label: "Buyer requirements",
