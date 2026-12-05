@@ -1,6 +1,7 @@
 import {
   confirmPropertyImage,
   getPropertyImageUploadAuth,
+  replacePropertyCover,
   type PropertyImage,
 } from "@/lib/api/client";
 
@@ -21,7 +22,7 @@ async function compressPhoto(file: File) {
   return new File([compressed], `${base}.${extension}`, { type: compressed.type || file.type });
 }
 
-async function uploadOne(propertyId: string, file: File): Promise<PropertyImage> {
+async function uploadOne(propertyId: string, file: File, replaceCover = false): Promise<PropertyImage> {
   const image = await compressPhoto(file);
   const auth = await getPropertyImageUploadAuth(propertyId);
   const form = new FormData();
@@ -43,15 +44,15 @@ async function uploadOne(propertyId: string, file: File): Promise<PropertyImage>
   const result: unknown = await response.json();
   if (!result || typeof result !== "object" || !("fileId" in result) || typeof result.fileId !== "string")
     throw new Error("ImageKit did not return a file ID.");
-  return confirmPropertyImage(propertyId, result.fileId);
+  return replaceCover ? replacePropertyCover(propertyId, result.fileId) : confirmPropertyImage(propertyId, result.fileId);
 }
 
-export async function uploadPropertyImages(propertyId: string, draft: PropertyImageDraft) {
+export async function uploadPropertyImages(propertyId: string, draft: PropertyImageDraft, hasCover = false) {
   const files = [...(draft.cover ? [draft.cover] : []), ...draft.gallery];
   const uploaded: PropertyImage[] = [];
   for (const [index, file] of files.entries()) {
     try {
-      uploaded.push(await uploadOne(propertyId, file));
+      uploaded.push(await uploadOne(propertyId, file, index === 0 && Boolean(draft.cover) && hasCover));
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Upload failed.";
       throw new Error(`${uploaded.length} of ${files.length} photos uploaded. Photo ${index + 1} failed: ${reason}`);

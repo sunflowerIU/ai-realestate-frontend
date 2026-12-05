@@ -5,6 +5,8 @@ export type Pagination = {
   totalPages: number;
 };
 export type PageResult<T> = { items: T[]; pagination: Pagination };
+export type Inquiry = { id: string; name: string; message: string; email: string | null; phone: string | null; viewedAt: string | null; createdAt: string };
+export type InquiryPage = PageResult<Inquiry> & { unreadCount: number };
 export type RecordRow = {
   id: string;
   createdAt?: string;
@@ -76,6 +78,14 @@ export function listRecords<T extends RecordRow>(
   return request<PageResult<T>>(`/api/data/${resource}?${query}`);
 }
 
+export function listInquiries(page: number, viewed: "all" | "unread" | "viewed") {
+  return request<InquiryPage>(`/api/data/inquiries?page=${page}&viewed=${viewed}`);
+}
+
+export function markInquiryViewed(id: string) {
+  return request<Inquiry>(`/api/data/inquiries/${id}/viewed`, { method: "PATCH" });
+}
+
 export function getRecord<T extends RecordRow>(resource: string, id: string) {
   return request<T>(`/api/data/${resource}/${id}`);
 }
@@ -136,6 +146,28 @@ export function getPropertyImageUploadAuth(propertyId: string) {
 
 export function confirmPropertyImage(propertyId: string, fileId: string) {
   return request<PropertyImage>(`/api/data/properties/${propertyId}/images`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileId }),
+  });
+}
+
+export function replacePropertyCover(propertyId: string, fileId: string) {
+  return request<PropertyImage>(`/api/data/properties/${propertyId}/images/cover`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileId }),
+  });
+}
+
+export function getWebsiteLogoUploadAuth() {
+  return request<PropertyImageUploadAuth>("/api/data/tenant-website/logo/upload-auth", {
+    method: "POST",
+  });
+}
+
+export function confirmWebsiteLogo(fileId: string) {
+  return request<{ logoUrl: string }>("/api/data/tenant-website/logo", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fileId }),

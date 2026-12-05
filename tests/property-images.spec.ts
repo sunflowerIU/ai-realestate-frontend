@@ -75,7 +75,7 @@ test("editing uploads a compressed cover before gallery photos", async ({ page, 
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     if (path.endsWith("/images/upload-auth"))
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ uploadUrl: "https://upload.imagekit.io/api/v1/files/upload", publicKey: "public_test", token: "token", expire: 9999999999, signature: "signature", folder: `/properties/agent-test/${propertyId}`, useUniqueFileName: true }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ uploadUrl: "https://upload.imagekit.io/api/v1/files/upload", publicKey: "public_test", token: "token", expire: 9999999999, signature: "signature", folder: "/properties/agent-test/p61", useUniqueFileName: true }) });
     if (path.endsWith("/images") && method === "POST") {
       const { fileId } = route.request().postDataJSON();
       const image = { id: `image-${images.length + 1}`, fileName: `${fileId}.webp`, url: `https://ik.imagekit.io/demo/${fileId}.webp`, position: images.length + 1, isCover: images.length === 0 };
@@ -102,6 +102,40 @@ test("editing uploads a compressed cover before gallery photos", async ({ page, 
   expect(uploaded[0]).toContain("image/webp");
 });
 
+test("editing replaces a cover even when all five photo slots are full", async ({ page, context, baseURL }) => {
+  await session(page, context, baseURL!);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9WlZ3QAAAABJRU5ErkJggg==", "base64");
+  const images = Array.from({ length: 5 }, (_, index) => ({
+    id: `image-${index + 1}`, fileName: `photo-${index + 1}.webp`, url: `https://ik.imagekit.io/demo/photo-${index + 1}.webp`, position: index + 1, isCover: index === 0,
+  }));
+  let replaced = false;
+  await page.route("https://ik.imagekit.io/demo/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+  await page.route("**/api/data/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/images/upload-auth")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ uploadUrl: "https://upload.imagekit.io/api/v1/files/upload", publicKey: "public_test", token: "token", expire: 9999999999, signature: "signature", folder: "/properties/agent-test/p61", useUniqueFileName: true }) });
+    if (path.endsWith("/images/cover") && route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ fileId: "replacement-file" });
+      images[0] = { ...images[0], fileName: "new-cover.webp", url: "https://ik.imagekit.io/demo/new-cover.webp" };
+      replaced = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(images[0]) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(path.endsWith("/images") ? images : property) });
+  });
+  await page.route("https://upload.imagekit.io/api/v1/files/upload", (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ fileId: "replacement-file" }) }));
+  await page.goto(`/workspace/properties/${propertyId}`);
+  await page.getByRole("button", { name: "Edit property" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("5/5")).toBeVisible();
+  await expect(dialog.getByText("Change cover")).toBeVisible();
+  await dialog.locator('input[type="file"]').first().setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: png });
+  await dialog.getByRole("button", { name: "Show images" }).click();
+  await expect(dialog.getByRole("img", { name: "Selected property cover" })).toBeVisible();
+  await expect(dialog.getByText("5/5")).toBeVisible();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => replaced).toBe(true);
+  expect(images).toHaveLength(5);
+});
+
 test("creating a property uploads the chosen cover first and enforces five total photos", async ({ page, context, baseURL }) => {
   await session(page, context, baseURL!);
   const confirmed: string[] = [];
@@ -110,7 +144,7 @@ test("creating a property uploads the chosen cover first and enforces five total
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     if (path.endsWith("/next-code")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: "p61" }) });
-    if (path.endsWith("/images/upload-auth")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ uploadUrl: "https://upload.imagekit.io/api/v1/files/upload", publicKey: "public_test", token: "token", expire: 9999999999, signature: "signature", folder: `/properties/agent-test/${propertyId}`, useUniqueFileName: true }) });
+    if (path.endsWith("/images/upload-auth")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ uploadUrl: "https://upload.imagekit.io/api/v1/files/upload", publicKey: "public_test", token: "token", expire: 9999999999, signature: "signature", folder: "/properties/agent-test/p61", useUniqueFileName: true }) });
     if (path.endsWith("/images") && method === "POST") {
       const { fileId } = route.request().postDataJSON();
       confirmed.push(fileId);

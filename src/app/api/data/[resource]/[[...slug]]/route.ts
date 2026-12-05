@@ -20,9 +20,16 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const adminActions = new Set(["suspend", "ban", "activate", "revoke-sessions"]);
 
 function allowed(resource: string, slug: string[], method: string) {
+  if (resource === "inquiries") {
+    if (slug.length === 0) return method === "GET";
+    if (slug.length === 1 && uuid.test(slug[0])) return method === "GET";
+    return slug.length === 2 && uuid.test(slug[0]) && slug[1] === "viewed" && method === "PATCH";
+  }
   if (resource === "tenant-website") {
     if (slug.length === 0) return ["GET", "POST", "PATCH", "DELETE"].includes(method);
-    return slug.length === 1 && slug[0] === "verify-domain" && method === "POST";
+    if (slug.length === 1 && slug[0] === "verify-domain") return method === "POST";
+    if (slug.length === 1 && slug[0] === "logo") return method === "POST";
+    return slug.length === 2 && slug[0] === "logo" && slug[1] === "upload-auth" && method === "POST";
   }
   if (agentResources.has(resource)) {
     if (slug.length === 0) return method === "GET" || method === "POST";
@@ -38,6 +45,8 @@ function allowed(resource: string, slug: string[], method: string) {
     if (resource === "properties" && slug.length === 2 && uuid.test(slug[0]) && slug[1] === "images")
       return method === "GET" || method === "POST";
     if (resource === "properties" && slug.length === 3 && uuid.test(slug[0]) && slug[1] === "images" && slug[2] === "upload-auth")
+      return method === "POST";
+    if (resource === "properties" && slug.length === 3 && uuid.test(slug[0]) && slug[1] === "images" && slug[2] === "cover")
       return method === "POST";
     return (
       ["properties", "requirements"].includes(resource) &&

@@ -80,7 +80,7 @@ export function PropertyImagePicker({
   const previewsVisible = !editing || showImages;
   const cover = existing.find((image) => image.isCover);
   const gallery = existing.filter((image) => !image.isCover);
-  const count = existing.length + Number(Boolean(draft.cover)) + draft.gallery.length;
+  const count = existing.length + Number(Boolean(draft.cover) && !cover) + draft.gallery.length;
   const remaining = Math.max(0, 5 - count);
   const galleryRemaining = Math.max(0, remaining - Number(!cover && !draft.cover));
 
@@ -88,7 +88,7 @@ export function PropertyImagePicker({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !validPhoto(file)) return;
-    if (count >= 5 && !draft.cover) {
+    if (count >= 5 && !cover && !draft.cover) {
       toast.error("A property can have at most five images.");
       return;
     }
@@ -123,16 +123,14 @@ export function PropertyImagePicker({
           <label className="mb-2 block text-xs font-bold">Cover photo</label>
           {!previewsVisible ? <p className="rounded-md border border-dashed border-[var(--app-border)] p-3 text-xs text-[var(--app-muted)]">Cover preview hidden</p> : cover || draft.cover ? (
             <div className="relative overflow-hidden rounded-md border border-[var(--app-border)] bg-[var(--app-surface)]">
-              {cover ? <SavedPhoto image={cover} alt="Current property cover" className="aspect-[4/3] w-full object-cover" /> : <LocalPhoto file={draft.cover!} alt="Selected property cover" className="aspect-[4/3] w-full object-cover" />}
-              {draft.cover && !cover && !disabled && <button type="button" onClick={() => onChange({ ...draft, cover: null })} className="absolute right-2 top-2 rounded-full bg-white p-1.5 text-slate-900" aria-label="Remove selected cover"><X size={15} /></button>}
+              {draft.cover ? <LocalPhoto file={draft.cover} alt="Selected property cover" className="aspect-[4/3] w-full object-cover" /> : <SavedPhoto image={cover!} alt="Current property cover" className="aspect-[4/3] w-full object-cover" />}
+              {draft.cover && !disabled && <button type="button" onClick={() => onChange({ ...draft, cover: null })} className="absolute right-2 top-2 rounded-full bg-white p-1.5 text-slate-900" aria-label="Cancel selected cover"><X size={15} /></button>}
             </div>
           ) : <div className="grid aspect-[4/3] place-items-center rounded-md border border-dashed border-[var(--app-border)] text-[var(--app-muted)]"><ImagePlus size={28} /></div>}
-          {cover ? <p className="mt-2 text-xs text-[var(--app-muted)]">Current cover is kept until the property is deleted.</p> : (
-            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2 text-xs font-bold">
-              {draft.cover ? "Change selection" : "Choose cover"}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={chooseCover} disabled={disabled || loading || loadError || (count >= 5 && !draft.cover)} />
-            </label>
-          )}
+          <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2 text-xs font-bold">
+            {draft.cover ? "Change selection" : cover ? "Change cover" : "Choose cover"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={chooseCover} disabled={disabled || loading || loadError || (count >= 5 && !cover && !draft.cover)} />
+          </label>
         </div>
         <div>
           <label className="mb-2 block text-xs font-bold">Gallery photos</label>
