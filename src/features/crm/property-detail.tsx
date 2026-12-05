@@ -164,7 +164,7 @@ export function PropertyDetail({ id }: { id: string }) {
       const updated = await writeRecord<Property>("properties", "PATCH", payload, id);
       let uploadError: string | null = null;
       if (images.cover || images.gallery.length) {
-        try { await uploadPropertyImages(id, images); }
+        try { await uploadPropertyImages(id, images, Boolean(imagesQuery.data?.some((image) => image.isCover))); }
         catch (error) { uploadError = error instanceof Error ? error.message : "Photo upload failed."; }
       }
       return { updated, uploadError };

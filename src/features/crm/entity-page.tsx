@@ -210,7 +210,7 @@ export function EntityPage({ config }: { config: ResourceConfig }) {
       );
       let uploadError: string | null = null;
       if (config.key === "properties" && (images.cover || images.gallery.length)) {
-        try { await uploadPropertyImages(record.id, images); }
+        try { await uploadPropertyImages(record.id, images, Boolean(selectedImages.data?.some((image) => image.isCover))); }
         catch (error) { uploadError = error instanceof Error ? error.message : "Photo upload failed."; }
       }
       return { record, uploadError };
