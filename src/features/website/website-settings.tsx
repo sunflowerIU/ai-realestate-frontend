@@ -54,6 +54,10 @@ const socialFields = [
   { key: "whatsappUrl", label: "WhatsApp", placeholder: "https://wa.me/9779800000000" },
 ] as const;
 
+function normalizeDomain(value: string): string {
+  return value.trim().toLowerCase().replace(/^www\./, "");
+}
+
 function valuesFrom(website: TenantWebsite | null): FormValues {
   return {
     siteName: website?.siteName ?? "",
@@ -77,7 +81,7 @@ function toPayload(values: FormValues): TenantWebsitePayload {
   return {
     siteName: values.siteName.trim() || null,
     subdomain: values.subdomain.trim().toLowerCase() || null,
-    domain: values.domain.trim().toLowerCase() || null,
+    domain: normalizeDomain(values.domain) || null,
     logoUrl: values.logoUrl.trim() || null,
     primaryColor: values.primaryColor.trim() || null,
     isEnabled: values.isEnabled,
@@ -219,7 +223,7 @@ function WebsiteEditor({ website }: { website: TenantWebsite | null }) {
   }
 
   const domainChanged =
-    website && values.domain.trim().toLowerCase() !== (website.domain ?? "");
+    website && normalizeDomain(values.domain) !== normalizeDomain(website.domain ?? "");
   const pendingRecord = website?.domainVerificationRecord;
   const busy =
     save.isPending ||
@@ -309,7 +313,7 @@ function WebsiteEditor({ website }: { website: TenantWebsite | null }) {
                 disabled={busy}
               />
               <small>
-                Enter the hostname only, without https:// or a path.
+                Enter the hostname only, without https:// or a path. A leading www. is removed when you save.
               </small>
             </div>
             <div className="website-field website-wide">
