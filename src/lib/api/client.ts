@@ -184,6 +184,14 @@ export type TenantWebsite = {
   siteName: string | null;
   logoUrl: string | null;
   primaryColor: string | null;
+  facebookUrl: string | null;
+  tiktokUrl: string | null;
+  instagramUrl: string | null;
+  youtubeUrl: string | null;
+  xUrl: string | null;
+  whatsappUrl: string | null;
+  footerText: string | null;
+  phoneNumbers: string[];
 };
 
 export type TenantWebsitePayload = {
@@ -193,6 +201,14 @@ export type TenantWebsitePayload = {
   siteName: string | null;
   logoUrl: string | null;
   primaryColor: string | null;
+  facebookUrl: string | null;
+  tiktokUrl: string | null;
+  instagramUrl: string | null;
+  youtubeUrl: string | null;
+  xUrl: string | null;
+  whatsappUrl: string | null;
+  footerText: string | null;
+  phoneNumbers: string[];
 };
 
 export async function getTenantWebsite(): Promise<TenantWebsite | null> {

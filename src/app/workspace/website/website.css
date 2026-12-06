@@ -7,13 +7,17 @@
 .website-panel-heading h2 { font: 500 32px/1.1 var(--font-head); letter-spacing: -.04em; color: var(--app-ink); margin: 9px 0 7px; }
 .website-panel-heading p, .website-help, .website-empty-copy, .website-next p { margin: 0; color: var(--app-muted); font-size: 12px; line-height: 1.65; }
 .website-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
+.website-section-heading { margin: 28px 0 16px; padding-top: 24px; border-top: 1px solid var(--app-border); }
+.website-section-heading h3 { margin: 0 0 5px; color: var(--app-ink); font: 500 24px/1.2 var(--font-head); }
+.website-section-heading p { margin: 0; color: var(--app-muted); font-size: 12px; line-height: 1.5; }
 .website-field { min-width: 0; }
 .website-field label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 700; color: var(--app-ink); }
 .website-field .field-input { width: 100%; min-height: 45px; background: var(--app-surface); color: var(--app-ink); border-color: var(--app-border); }
 .website-field small, .website-toggle small, .website-verification > small { display: block; margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--app-muted); }
 .website-wide { grid-column: 1 / -1; }
 .website-color-row { display: flex; align-items: center; gap: 9px; }
-.website-color-swatch { width: 34px; height: 34px; flex: none; border: 1px solid var(--app-border); }
+.website-color-picker { width: 45px; height: 45px; flex: none; padding: 3px; border: 1px solid var(--app-border); background: var(--app-surface); cursor: pointer; }
+.website-color-picker:disabled { cursor: not-allowed; opacity: .6; }
 .website-toggle { display: flex; align-items: center; gap: 11px; min-height: 45px; padding-top: 21px; color: var(--app-ink); }
 .website-toggle input { width: 18px; height: 18px; accent-color: var(--app-accent); flex: none; }
 .website-toggle strong { display: block; font-size: 12px; }
