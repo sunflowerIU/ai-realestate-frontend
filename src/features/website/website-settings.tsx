@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import {
   deleteTenantWebsite,
@@ -34,7 +35,24 @@ type FormValues = {
   logoUrl: string;
   primaryColor: string;
   isEnabled: boolean;
+  facebookUrl: string;
+  tiktokUrl: string;
+  instagramUrl: string;
+  youtubeUrl: string;
+  xUrl: string;
+  whatsappUrl: string;
+  footerText: string;
+  phoneNumbers: string[];
 };
+
+const socialFields = [
+  { key: "facebookUrl", label: "Facebook", placeholder: "https://facebook.com/yourpage" },
+  { key: "tiktokUrl", label: "TikTok", placeholder: "https://tiktok.com/@youraccount" },
+  { key: "instagramUrl", label: "Instagram", placeholder: "https://instagram.com/youraccount" },
+  { key: "youtubeUrl", label: "YouTube", placeholder: "https://youtube.com/@yourchannel" },
+  { key: "xUrl", label: "X", placeholder: "https://x.com/youraccount" },
+  { key: "whatsappUrl", label: "WhatsApp", placeholder: "https://wa.me/9779800000000" },
+] as const;
 
 function valuesFrom(website: TenantWebsite | null): FormValues {
   return {
@@ -44,6 +62,14 @@ function valuesFrom(website: TenantWebsite | null): FormValues {
     logoUrl: website?.logoUrl ?? "",
     primaryColor: website?.primaryColor ?? "",
     isEnabled: website?.isEnabled ?? true,
+    facebookUrl: website?.facebookUrl ?? "",
+    tiktokUrl: website?.tiktokUrl ?? "",
+    instagramUrl: website?.instagramUrl ?? "",
+    youtubeUrl: website?.youtubeUrl ?? "",
+    xUrl: website?.xUrl ?? "",
+    whatsappUrl: website?.whatsappUrl ?? "",
+    footerText: website?.footerText ?? "",
+    phoneNumbers: Array.from({ length: 3 }, (_, index) => website?.phoneNumbers?.[index] ?? ""),
   };
 }
 
@@ -55,6 +81,14 @@ function toPayload(values: FormValues): TenantWebsitePayload {
     logoUrl: values.logoUrl.trim() || null,
     primaryColor: values.primaryColor.trim() || null,
     isEnabled: values.isEnabled,
+    facebookUrl: values.facebookUrl.trim() || null,
+    tiktokUrl: values.tiktokUrl.trim() || null,
+    instagramUrl: values.instagramUrl.trim() || null,
+    youtubeUrl: values.youtubeUrl.trim() || null,
+    xUrl: values.xUrl.trim() || null,
+    whatsappUrl: values.whatsappUrl.trim() || null,
+    footerText: values.footerText.trim() || null,
+    phoneNumbers: values.phoneNumbers.map((number) => number.trim()).filter(Boolean),
   };
 }
 
@@ -340,17 +374,19 @@ function WebsiteEditor({ website }: { website: TenantWebsite | null }) {
                   }
                   placeholder="#2859E6"
                   pattern="#[0-9a-fA-F]{6}"
+                  maxLength={7}
                   disabled={busy}
                 />
-                {/^#[0-9a-fA-F]{6}$/.test(values.primaryColor) && (
-                  <span
-                    className="website-color-swatch"
-                    style={{ backgroundColor: values.primaryColor }}
-                    aria-label={`Selected color ${values.primaryColor}`}
-                  />
-                )}
+                <input
+                  type="color"
+                  className="website-color-picker"
+                  aria-label="Choose primary color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(values.primaryColor) ? values.primaryColor : "#2859E6"}
+                  onChange={(event) => change("primaryColor", event.target.value)}
+                  disabled={busy}
+                />
               </div>
-              <small>Optional six-digit hex color.</small>
+              <small>Choose a color or enter its six-digit hex value. Leave the value empty to use the default.</small>
             </div>
             <label className="website-toggle">
               <input
@@ -367,6 +403,67 @@ function WebsiteEditor({ website }: { website: TenantWebsite | null }) {
                 </small>
               </span>
             </label>
+          </div>
+          <div className="website-section-heading">
+            <h3>Social media links</h3>
+            <p>Optional. Add the full HTTPS URL for each account you want to show on your website.</p>
+          </div>
+          <div className="website-form-grid">
+            {socialFields.map(({ key, label, placeholder }) => (
+              <div className="website-field" key={key}>
+                <label htmlFor={key}>{label}</label>
+                <Input
+                  id={key}
+                  type="url"
+                  value={values[key]}
+                  onChange={(event) => change(key, event.target.value)}
+                  placeholder={placeholder}
+                  pattern="https://.*"
+                  title="Enter a full HTTPS URL"
+                  maxLength={2048}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  disabled={busy}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="website-section-heading">
+            <h3>Contact and footer</h3>
+            <p>Add up to three phone numbers and optional text for your website footer.</p>
+          </div>
+          <div className="website-form-grid">
+            {[0, 1, 2].map((index) => (
+              <div className="website-field" key={index}>
+                <label htmlFor={`phone-number-${index}`}>Phone number {index + 1}</label>
+                <Input
+                  id={`phone-number-${index}`}
+                  type="tel"
+                  value={values.phoneNumbers[index]}
+                  onChange={(event) =>
+                    change("phoneNumbers", values.phoneNumbers.map((number, position) =>
+                      position === index ? event.target.value : number,
+                    ))
+                  }
+                  placeholder="+977 9800000000"
+                  maxLength={40}
+                  disabled={busy}
+                />
+              </div>
+            ))}
+            <div className="website-field website-wide">
+              <label htmlFor="footer-text">Footer text</label>
+              <Textarea
+                id="footer-text"
+                value={values.footerText}
+                onChange={(event) => change("footerText", event.target.value)}
+                placeholder="Your trusted partner in real estate."
+                maxLength={1000}
+                rows={4}
+                disabled={busy}
+              />
+              <small>Up to 1,000 characters.</small>
+            </div>
           </div>
           {domainChanged && (
             <p className="website-note">
