@@ -165,7 +165,7 @@ export const resources: Record<string, ResourceConfig> = {
     ],
     fields: [
       text("title", "Listing title", 200, true),
-      text("code", "Reference code", 50),
+      text("code", "Reference code", 50, true),
       select("propertyType", "Property type", propertyTypes, true),
       select("transactionType", "For", transactionTypes, true),
       select("status", "Status", [

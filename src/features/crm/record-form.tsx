@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react/no-children-prop -- TanStack Form fields use render props. */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -375,6 +375,11 @@ export function RecordForm({
     onSubmitInvalid: () =>
       toast.error("Please correct the highlighted fields."),
   });
+  useEffect(() => {
+    if (isNewCodeRecord && nextCode.data?.code) {
+      form.setFieldValue("code", nextCode.data.code);
+    }
+  }, [form, isNewCodeRecord, nextCode.data?.code]);
   return (
     <form
       className="record-form"
