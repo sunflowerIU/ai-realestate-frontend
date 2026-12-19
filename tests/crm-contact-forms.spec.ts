@@ -83,6 +83,8 @@ test("property accepts a typed owner and sends clientName", async ({
   await mockWorkspace(page, baseURL!);
   await page.goto("/workspace/properties");
   await page.getByRole("button", { name: "Add property" }).first().click();
+  await expect(page.getByLabel("Reference code")).toHaveValue("PROP-001");
+  await expect(page.locator('label[for="field-code"] .required')).toHaveText("*");
   await page.getByLabel("Listing title").fill("Hill house");
   await page.getByLabel("Property type").selectOption("HOUSE");
   await page.getByLabel("For").selectOption("SALE");
@@ -100,6 +102,7 @@ test("property accepts a typed owner and sends clientName", async ({
   const payload = (await request).postDataJSON();
   expect(payload).toMatchObject({
     title: "Hill house",
+    code: "PROP-001",
     status: "ACTIVE",
     clientName: "Local owner",
     ownerClientId: null,
