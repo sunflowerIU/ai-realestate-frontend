@@ -97,7 +97,7 @@ function allowed(resource: string, slug: string[], method: string) {
   }
   if (resource === "admin-agents") {
     if (slug.length === 0) return method === "GET" || method === "POST";
-    if (slug.length === 1) return uuid.test(slug[0]) && method === "GET";
+    if (slug.length === 1) return uuid.test(slug[0]) && (method === "GET" || method === "PATCH");
     return (
       slug.length === 2 &&
       uuid.test(slug[0]) &&
