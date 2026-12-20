@@ -1,0 +1,17 @@
+.account-page { max-width: 820px; }
+.account-page .app-page-heading { margin-bottom: 30px; }
+.account-panel { background: var(--app-surface); border: 1px solid var(--app-border); padding: 30px; }
+.account-panel-heading { display: flex; align-items: flex-start; gap: 16px; padding-bottom: 24px; margin-bottom: 26px; border-bottom: 1px solid var(--app-border); }
+.account-panel-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; background: var(--app-soft); color: var(--app-accent); }
+.account-panel-heading h2 { font: 500 32px/1.1 var(--font-head); letter-spacing: -.04em; color: var(--app-ink); margin: 0 0 7px; }
+.account-panel-heading p { color: var(--app-muted); font-size: 12px; line-height: 1.6; margin: 0; }
+.account-fields { display: grid; gap: 20px; max-width: 500px; }
+.account-field label { display: block; margin-bottom: 7px; color: var(--app-ink); font-size: 12px; font-weight: 700; }
+.account-field .field-input { width: 100%; min-height: 46px; background: var(--app-surface); color: var(--app-ink); border-color: var(--app-border); }
+.account-field-error, .account-error { color: #a34535; font-size: 11px; line-height: 1.5; margin: 6px 0 0; }
+.account-help { color: var(--app-muted); font-size: 11px; margin: 10px 0 0; }
+.account-error { font-size: 12px; margin-top: 20px; }
+.account-actions { margin-top: 26px; }
+.account-session-note { display: flex; align-items: center; gap: 8px; color: var(--app-muted); font-size: 11px; line-height: 1.6; margin-top: 17px; }
+.account-session-note svg { flex: none; color: var(--app-accent); }
+@media (max-width: 650px) { .account-panel { padding: 20px; } .account-panel-heading h2 { font-size: 27px; } .account-actions .button-base { width: 100%; } }

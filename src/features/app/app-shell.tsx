@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -13,13 +13,14 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   ClipboardList,
-  FileSpreadsheet,
   Handshake,
   LayoutDashboard,
   LogOut,
+  KeyRound,
   Menu,
   Moon,
   NotebookPen,
+  Settings2,
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
@@ -53,6 +54,7 @@ const agentNav = [
   { href: "/workspace/deals", label: "Deals", icon: Handshake },
   { href: "/workspace/notes", label: "Notes", icon: NotebookPen },
   { href: "/workspace/archived", label: "Archived", icon: Archive },
+  { href: "/workspace/account", label: "Account & security", icon: Settings2 },
 ];
 
 async function session() {
@@ -104,6 +106,8 @@ export function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const {
     data: user,
@@ -136,11 +140,23 @@ export function AppShell({
   }, [router]);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setUserMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!userMenuRef.current?.contains(event.target as Node))
+        setUserMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [userMenuOpen]);
 
   function toggleSidebar() {
     const next = !collapsed;
@@ -148,6 +164,7 @@ export function AppShell({
     window.localStorage.setItem("copy-kalam-sidebar-collapsed", String(next));
   }
   async function signOut() {
+    setUserMenuOpen(false);
     try {
       const response = await fetch("/api/session/logout", { method: "POST" });
       if (!response.ok) throw new Error("Could not sign out. Please try again.");
@@ -248,13 +265,6 @@ export function AppShell({
             );
           })}
         </nav>
-        {!admin && (
-          <div className="sidebar-future">
-            <FileSpreadsheet size={20} />
-            <strong>Excel imports</strong>
-            <span>Planned for a later release</span>
-          </div>
-        )}
         <div className="sidebar-bottom">
           <div className="sidebar-avatar">
             {user.name.slice(0, 1).toUpperCase()}
@@ -303,9 +313,34 @@ export function AppShell({
             <ThemeChoice />
             <span className="topbar-divider" />
             <span className="topbar-name">{user.name}</span>
-            <span className="topbar-avatar">
-              {user.name.slice(0, 1).toUpperCase()}
-            </span>
+            {admin ? (
+              <span className="topbar-avatar">
+                {user.name.slice(0, 1).toUpperCase()}
+              </span>
+            ) : (
+              <div className="topbar-user-menu" ref={userMenuRef}>
+                <button
+                  className="topbar-avatar topbar-avatar-button"
+                  type="button"
+                  aria-label="User menu"
+                  aria-expanded={userMenuOpen}
+                  aria-controls="topbar-user-menu-options"
+                  onClick={() => setUserMenuOpen((open) => !open)}
+                >
+                  {user.name.slice(0, 1).toUpperCase()}
+                </button>
+                {userMenuOpen && (
+                  <div className="topbar-user-menu-options" id="topbar-user-menu-options">
+                    <Link href="/workspace/account" onClick={() => setUserMenuOpen(false)}>
+                      <KeyRound size={16} /> Change password
+                    </Link>
+                    <button type="button" onClick={() => void signOut()}>
+                      <LogOut size={16} /> Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </header>
         <div className="app-page">{children}</div>
